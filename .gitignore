@@ -47,3 +47,5 @@ package/
 data/
 .profile-learning-coordination.db
 .profile-learning-coordination.db-*
+.opencode/temp/
+.agents/sessions/
