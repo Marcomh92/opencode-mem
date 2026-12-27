@@ -51,6 +51,10 @@ function isRetryableEmbeddingError(error: unknown): boolean {
  * Promise.race); transient failures (network, abort/timeout, 429, 5xx) are
  * retried with linear backoff, everything else fails fast.
  *
+ * The response must contain a `data[0].embedding` vector whose length equals
+ * `dimensions`; invalid JSON, a missing embedding, or a length mismatch fails
+ * fast without retry.
+ *
  * `fetchImpl` is injectable for tests.
  */
 export async function fetchRemoteEmbeddingWithRetry(
@@ -60,6 +64,8 @@ export async function fetchRemoteEmbeddingWithRetry(
     url?: string;
     apiKey?: string;
     model?: string;
+    /** Expected output vector dimensions; forwarded as the request's `dimensions` field and validated against the returned vector length (integer 1..65536). */
+    dimensions?: number;
     attemptTimeoutMs?: number;
     maxAttempts?: number;
     backoffMs?: number;
@@ -68,6 +74,10 @@ export async function fetchRemoteEmbeddingWithRetry(
   const url = options.url ?? CONFIG.embeddingApiUrl;
   const apiKey = options.apiKey ?? CONFIG.embeddingApiKey;
   const model = options.model ?? CONFIG.embeddingModel;
+  const dimensions = options.dimensions ?? CONFIG.embeddingDimensions;
+  if (!Number.isInteger(dimensions) || dimensions <= 0 || dimensions > 65536) {
+    throw new Error(`Invalid embeddingDimensions: ${String(dimensions)}`);
+  }
   const attemptTimeoutMs = options.attemptTimeoutMs ?? REMOTE_ATTEMPT_TIMEOUT_MS;
   const maxAttempts = options.maxAttempts ?? REMOTE_MAX_ATTEMPTS;
   const backoffMs = options.backoffMs ?? REMOTE_RETRY_BACKOFF_MS;
@@ -81,17 +91,31 @@ export async function fetchRemoteEmbeddingWithRetry(
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({ input, model }),
+        body: JSON.stringify({ input, model, dimensions }),
         signal: AbortSignal.timeout(attemptTimeoutMs),
       });
       if (!response.ok) {
         throw new EmbeddingHttpError(response.status, response.statusText);
       }
+      let raw: unknown;
       try {
-        return await response.json();
+        raw = await response.json();
       } catch (parseError) {
         throw new Error("Invalid embedding API JSON", { cause: parseError });
       }
+      const data = raw as { data?: Array<{ embedding?: number[] }> } | null;
+      const vector = data?.data?.[0]?.embedding;
+      if (!Array.isArray(data?.data) || !Array.isArray(vector)) {
+        throw new Error("Invalid embedding API response: missing data[0].embedding");
+      }
+      if (vector.length !== dimensions) {
+        throw new Error(
+          `Embedding API returned ${vector.length} dimensions, expected ${dimensions} ` +
+            `(embeddingDimensions=${dimensions}, model=${model}). ` +
+            "Check that the provider honors the `dimensions` parameter."
+        );
+      }
+      return raw;
     } catch (error) {
       lastError = error;
       if (attempt === maxAttempts || !isRetryableEmbeddingError(error)) {

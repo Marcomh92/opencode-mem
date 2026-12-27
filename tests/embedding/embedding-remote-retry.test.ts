@@ -3,6 +3,7 @@ import {
   fetchRemoteEmbeddingWithRetry,
   EmbeddingHttpError,
 } from "../../src/embedding/embedding.js";
+import { CONFIG } from "../../src/config.js";
 
 function jsonResponse(status: number): Response {
   return {
@@ -13,10 +14,22 @@ function jsonResponse(status: number): Response {
   } as unknown as Response;
 }
 
+function jsonBodyResponse(body: unknown): Response {
+  return {
+    ok: true,
+    status: 200,
+    statusText: "OK",
+    json: async () => body,
+  } as unknown as Response;
+}
+
+// Fixtures return a 2-element vector, so dimensions must be pinned to 2 to
+// stay hermetic regardless of the host's CONFIG.embeddingDimensions.
 const RETRY_OPTS = {
   url: "https://fake.local/v1",
   apiKey: "test-key",
   model: "test-model",
+  dimensions: 2,
   attemptTimeoutMs: 50,
   maxAttempts: 3,
   backoffMs: 5,
@@ -152,7 +165,88 @@ describe("fetchRemoteEmbeddingWithRetry", () => {
     expect(calls).toBe(3);
   });
 
-  it("preserves the request shape: base url, bearer auth, prefixed input, model", async () => {
+  it("rejects a mismatched returned vector length without retrying", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls++;
+      return jsonBodyResponse({ data: [{ embedding: [0.1, 0.2, 0.3] }] });
+    };
+    await expect(
+      fetchRemoteEmbeddingWithRetry(fetchImpl as unknown as typeof fetch, "hello", RETRY_OPTS)
+    ).rejects.toThrow("returned 3 dimensions");
+    expect(calls).toBe(1);
+  });
+
+  it("rejects a missing embedding field without retrying", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls++;
+      return jsonBodyResponse({ data: [] });
+    };
+    await expect(
+      fetchRemoteEmbeddingWithRetry(fetchImpl as unknown as typeof fetch, "hello", RETRY_OPTS)
+    ).rejects.toThrow("missing data[0].embedding");
+    expect(calls).toBe(1);
+  });
+
+  it("rejects a null JSON body as a missing embedding without retrying", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls++;
+      return jsonBodyResponse(null);
+    };
+    await expect(
+      fetchRemoteEmbeddingWithRetry(fetchImpl as unknown as typeof fetch, "hello", RETRY_OPTS)
+    ).rejects.toThrow("missing data[0].embedding");
+    expect(calls).toBe(1);
+  });
+
+  it("forwards CONFIG.embeddingDimensions when options.dimensions is omitted", async () => {
+    const previousDimensions = CONFIG.embeddingDimensions;
+    CONFIG.embeddingDimensions = 3;
+    try {
+      let seenBody: any = null;
+      const fetchImpl = async (_url: unknown, init?: RequestInit) => {
+        seenBody = JSON.parse(String(init?.body));
+        return jsonBodyResponse({ data: [{ embedding: [0.1, 0.2, 0.3] }] });
+      };
+      const { dimensions: _omitted, ...optsWithoutDimensions } = RETRY_OPTS;
+      const data = await fetchRemoteEmbeddingWithRetry(
+        fetchImpl as unknown as typeof fetch,
+        "hello",
+        optsWithoutDimensions
+      );
+      expect(data.data[0].embedding).toEqual([0.1, 0.2, 0.3]);
+      expect(seenBody?.dimensions).toBe(3);
+    } finally {
+      CONFIG.embeddingDimensions = previousDimensions;
+    }
+  });
+
+  it("rejects an invalid default CONFIG.embeddingDimensions before any fetch attempt", async () => {
+    const previousDimensions = CONFIG.embeddingDimensions;
+    CONFIG.embeddingDimensions = 0;
+    try {
+      let calls = 0;
+      const fetchImpl = async () => {
+        calls++;
+        return jsonResponse(200);
+      };
+      const { dimensions: _omitted, ...optsWithoutDimensions } = RETRY_OPTS;
+      await expect(
+        fetchRemoteEmbeddingWithRetry(
+          fetchImpl as unknown as typeof fetch,
+          "hello",
+          optsWithoutDimensions
+        )
+      ).rejects.toThrow("Invalid embeddingDimensions: 0");
+      expect(calls).toBe(0);
+    } finally {
+      CONFIG.embeddingDimensions = previousDimensions;
+    }
+  });
+
+  it("preserves the request shape: base url, bearer auth, prefixed input, model, dimensions", async () => {
     let seen: { url: string; auth: string | undefined; body: any } | null = null;
     const fetchImpl = async (url: unknown, init?: RequestInit) => {
       seen = {
@@ -172,5 +266,6 @@ describe("fetchRemoteEmbeddingWithRetry", () => {
     expect(seen!.auth).toBe("Bearer test-key");
     expect(seen!.body.input).toBe("search_query: hello");
     expect(seen!.body.model).toBe("test-model");
+    expect(seen!.body.dimensions).toBe(2);
   });
 });

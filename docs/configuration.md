@@ -276,7 +276,9 @@ Embeddings power similarity search for memories and the user profile. Configure 
 
 **Local (default):** set only `embeddingModel`. On first use the model is downloaded from Hugging Face and cached under `{storagePath}/.cache` (default `~/.opencode-mem/data/.cache`). The weights stay resident until `embeddingIdleTimeoutMs` of idle time (default 10 minutes), then the next memory operation re-warms them from the local cache (about a second, not a re-download). Set `embeddingIdleTimeoutMs` to `0` to keep them loaded for the process lifetime.
 
-**Remote (OpenAI-compatible):** set both `embeddingApiUrl` and `embeddingApiKey`. The plugin then calls `{embeddingApiUrl}/embeddings` with a Bearer token. `embeddingApiKey` accepts the same secret formats as `memoryApiKey` (`literal`, `env://…`, `file://…`).
+**Remote (OpenAI-compatible):** set both `embeddingApiUrl` and `embeddingApiKey`. The plugin then calls `{embeddingApiUrl}/embeddings` with a Bearer token. `embeddingApiKey` accepts the same secret formats as `memoryApiKey` (`literal`, `env://…`, `file://…`). Every remote request — including the startup warmup probe — sends `embeddingDimensions` (resolved from config/model map; integer 1–65536) as the JSON `dimensions` field alongside `input` and `model`, and the returned `data[0].embedding` vector must have exactly that length. A width mismatch, invalid JSON, or a missing embedding fails fast without retries, with an error naming the returned and expected dimensions and the model; transient failures (HTTP 429/5xx, network errors, timeouts) still retry as before.
+
+**Provider support required for remote truncation:** forwarding `dimensions` is unconditional. Choose a provider/model that accepts and honors `dimensions` when relying on remote truncation. A provider/model that rejects the field (for example OpenAI `text-embedding-ada-002` returns HTTP 400) or a strict OpenAI-compatible endpoint fails fast as a non-retryable error, and a provider that ignores `dimensions` fails the length check. In those cases, use local embeddings or a provider that honors `dimensions`.
 
 **Docker / remote-only install size (#525):** For a remote-only deployment, build a private tarball from a checkout in a separate build stage. The build stage still needs the normal development dependencies. The runtime install below never requests Transformers or ONNX, but retains Turso's platform bindings.
 
@@ -305,7 +307,7 @@ Do **not** use `install --omit=optional` alone — that also drops Turso's platf
 | Key                        | Role                                                                                                                                   |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `embeddingModel`           | Hugging Face id (local) or API model name (remote). Default: `Xenova/nomic-embed-text-v1`                                              |
-| `embeddingDimensions`      | Optional override; usually omit — dimensions are looked up from a built-in map                                                         |
+| `embeddingDimensions`      | Optional override; usually omit locally (built-in map). Remote: sent as `dimensions`, returned length must match exactly               |
 | `embeddingPooling`         | Local pooling: `"mean"` (default), `"cls"`, or `"last_token"`. Unset → small known-model preset or `"mean"`                            |
 | `embeddingQueryPrefix`     | Prefix for query-task embeddings. Unset → model preset or Nomic when `embeddingUseTaskPrefixes` is true. Explicit `""` disables        |
 | `embeddingDocumentPrefix`  | Prefix for document-task embeddings (same resolution rules as `embeddingQueryPrefix`)                                                  |
@@ -334,6 +336,17 @@ Example — remote OpenAI embeddings:
   "embeddingApiUrl": "https://api.openai.com/v1",
   "embeddingApiKey": "env://OPENAI_API_KEY",
   "embeddingModel": "text-embedding-3-small",
+}
+```
+
+Example — remote truncation via OpenRouter (Qwen3-Embedding; the provider must honor `dimensions`):
+
+```jsonc
+{
+  "embeddingApiUrl": "https://openrouter.ai/api/v1",
+  "embeddingApiKey": "env://OPENROUTER_API_KEY",
+  "embeddingModel": "qwen/qwen3-embedding-8b",
+  "embeddingDimensions": 1024,
 }
 ```
 
