@@ -210,8 +210,45 @@ export interface OpenCodeMemConfig {
     | "aegis128l"
     | "aegis128x2"
     | "aegis128x4";
-  /** Automatically clear OpenCode's cached plugin install when a newer npm latest is available. */
+  /**
+   * Fork: disabled — upstream cleared OpenCode's cached plugin install to reinstall
+   * from npm, which would overwrite fork edits. Setting `true` only logs a one-time
+   * notice. Default `false`.
+   */
   autoUpdate?: boolean;
+  /**
+   * Fork: transcript auto-capture summarizes. `native` uses the host session history
+   * (upstream behaviour). `compressed` reconstructs the DCP model-facing view from the
+   * DCP sidecar plus native history. Default `native`.
+   */
+  transcriptSource?: "native" | "compressed";
+  /**
+   * Fork: when `transcriptSource` is `compressed` but the DCP sidecar is missing,
+   * expired or unreadable, fall back to saved capture evidence (`evidence`) or the
+   * native history path (`native`). The fallback is always logged. Default `evidence`.
+   */
+  compressedFallback?: "evidence" | "native";
+  /**
+   * Fork: optional explicit DCP sidecar directory override. When unset, the DCP
+   * builder (`XDG_DATA_HOME` or `~/.local/share` + `opencode/storage/plugin/dcp`) is
+   * re-resolved on every check.
+   */
+  dcpSidecarDir?: string;
+  /**
+   * Fork: watch the DCP sidecar directory for compression events and re-inject memory
+   * context through the system-context hook. Default false (upstream behaviour).
+   */
+  dcpSidecarWatchEnabled?: boolean;
+  /**
+   * Fork: run a one-shot recall after the first edit/write tool call of a session,
+   * using the original prompt plus paths discovered via read/grep/glob. Default false.
+   */
+  recallAutoTriggerEnabled?: boolean;
+  /**
+   * Fork: tool names that trigger the one-shot post-discovery recall. Default
+   * `["edit","write","patch"]`; entries are trimmed, lowercased and de-duplicated.
+   */
+  recallAutoTriggerTools?: string[];
   /**
    * Self-heal a store whose Turso WAL index is stale (a leftover `-tshm`/`-shm`,
    * often after a foreign writer or beside a 0-byte `-wal`): verify a copy of

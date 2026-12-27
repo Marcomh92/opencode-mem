@@ -1,3 +1,10 @@
+---
+description: Configuration keys for storage, capture, recall, embeddings, and the web UI.
+keywords: []
+status: Current
+related: []
+---
+
 ## Markdown vault backend (`memoryBackend`)
 
 Varsayılan olarak bellekler yalnızca `storagePath` altındaki Turso’da yaşar. İsteğe bağlı olarak **genel bir Markdown klasörünü** doğruluk kaynağı olarak ayarlayabilirsiniz (Obsidian/Raneto uyumlu düz `.md` dosyaları — Obsidian’a özel bir entegrasyon değildir):

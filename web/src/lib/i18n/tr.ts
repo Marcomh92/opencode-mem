@@ -23,6 +23,7 @@ export const tr = {
   "stats-skipped": "Atlanan yakalamalar",
   "stats-profile-injections": "Profil eklemeleri",
   "stats-compaction-injections": "Bağlam sıkıştırma eklemeleri",
+  "stats-project-injections": "Proje bellek eklemeleri",
   "stats-errors": "Hatalar",
   "stats-no-errors": "Hata yok",
   "stats-shards": "Depolama parçaları",

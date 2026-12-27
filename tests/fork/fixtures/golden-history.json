@@ -1,0 +1,100 @@
+[
+  {
+    "info": { "id": "m1", "role": "user" },
+    "parts": [{ "type": "text", "text": "plan the migration" }]
+  },
+  {
+    "info": { "id": "m2", "role": "assistant" },
+    "parts": [
+      {
+        "type": "tool",
+        "tool": "bash",
+        "callID": "call-bash",
+        "state": {
+          "status": "completed",
+          "input": { "command": "ls src" },
+          "output": "secret-bash-output",
+          "content": [{ "type": "text", "text": "secret-bash-output" }],
+          "metadata": { "exit": 0 }
+        }
+      }
+    ]
+  },
+  {
+    "info": { "id": "m3", "role": "assistant" },
+    "parts": [{ "type": "text", "text": "migration planned" }]
+  },
+  {
+    "info": { "id": "m-control", "role": "user" },
+    "parts": [{ "type": "text", "text": "<compress triggered manually> now" }]
+  },
+  {
+    "info": { "id": "m-ignored", "role": "user", "metadata": { "dcp_ignored": true } },
+    "parts": [{ "type": "text", "text": "nudge" }]
+  },
+  {
+    "info": { "id": "m4", "role": "user" },
+    "parts": [{ "type": "text", "text": "now implement step two" }]
+  },
+  {
+    "info": { "id": "m5", "role": "assistant" },
+    "parts": [
+      {
+        "type": "tool",
+        "tool": "edit",
+        "callID": "call-edit",
+        "state": {
+          "status": "completed",
+          "input": { "filePath": "a.ts" },
+          "output": "edited-output",
+          "content": [{ "type": "text", "text": "edited-output" }]
+        }
+      }
+    ]
+  },
+  {
+    "info": { "id": "m6", "role": "assistant" },
+    "parts": [{ "type": "text", "text": "step two done" }]
+  },
+  {
+    "info": { "id": "c1", "role": "assistant" },
+    "parts": [{ "type": "text", "text": "compress-origin-1" }]
+  },
+  {
+    "info": { "id": "m7", "role": "user" },
+    "parts": [{ "type": "text", "text": "third request" }]
+  },
+  {
+    "info": { "id": "m8", "role": "assistant" },
+    "parts": [
+      { "type": "text", "text": "third done" },
+      {
+        "type": "tool",
+        "tool": "bash",
+        "callID": "call-tail",
+        "state": {
+          "status": "completed",
+          "input": { "command": "git log" },
+          "output": "tail-secret-output",
+          "content": [{ "type": "text", "text": "tail-secret-output" }]
+        }
+      }
+    ]
+  },
+  {
+    "info": { "id": "c2", "role": "assistant" },
+    "parts": [{ "type": "text", "text": "compress-origin-2" }]
+  },
+  {
+    "info": { "id": "m9", "role": "user" },
+    "parts": [{ "type": "text", "text": "fourth request" }]
+  },
+  {
+    "info": { "id": "m10", "role": "assistant" },
+    "parts": [{ "type": "text", "text": "fourth in progress" }]
+  },
+  {
+    "info": { "id": "c3", "role": "assistant" },
+    "parts": [{ "type": "text", "text": "compress-origin-3" }]
+  }
+]

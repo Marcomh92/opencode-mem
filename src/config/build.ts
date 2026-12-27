@@ -40,6 +40,9 @@ import {
   normalizeUpdateOnCaptureMaxCandidates,
   normalizeDreamingRelatedThreshold,
   normalizeInjectionMarkers,
+  normalizeTranscriptSource,
+  normalizeCompressedFallback,
+  normalizeRecallAutoTriggerTools,
 } from "./normalize.js";
 
 const REMOVED_MEMORY_PROVIDERS = new Set(["uberllm", "google-gemini"]);
@@ -109,6 +112,9 @@ export function buildConfig(fileConfig: FileConfig) {
   const markdownPathRaw =
     typeof fileConfig.markdownPath === "string" ? fileConfig.markdownPath.trim() : "";
   const markdownPath = markdownPathRaw ? expandPath(markdownPathRaw) : undefined;
+  const dcpSidecarDirRaw =
+    typeof fileConfig.dcpSidecarDir === "string" ? fileConfig.dcpSidecarDir.trim() : "";
+  const dcpSidecarDir = dcpSidecarDirRaw ? expandPath(dcpSidecarDirRaw) : undefined;
   if (memoryBackend === "markdown" && !markdownPath) {
     throw new Error('memoryBackend "markdown" requires markdownPath to be set');
   }
@@ -227,6 +233,13 @@ export function buildConfig(fileConfig: FileConfig) {
     databaseEncryptionCipher:
       fileConfig.databaseEncryptionCipher ?? DEFAULTS.databaseEncryptionCipher,
     autoUpdate: fileConfig.autoUpdate ?? DEFAULTS.autoUpdate,
+    transcriptSource: normalizeTranscriptSource(fileConfig.transcriptSource),
+    compressedFallback: normalizeCompressedFallback(fileConfig.compressedFallback),
+    dcpSidecarDir,
+    dcpSidecarWatchEnabled: fileConfig.dcpSidecarWatchEnabled ?? DEFAULTS.dcpSidecarWatchEnabled,
+    recallAutoTriggerEnabled:
+      fileConfig.recallAutoTriggerEnabled ?? DEFAULTS.recallAutoTriggerEnabled,
+    recallAutoTriggerTools: normalizeRecallAutoTriggerTools(fileConfig.recallAutoTriggerTools),
     tursoAutoHeal: fileConfig.tursoAutoHeal ?? DEFAULTS.tursoAutoHeal,
     tursoMultiprocessWal: fileConfig.tursoMultiprocessWal ?? DEFAULTS.tursoMultiprocessWal,
     memory: {

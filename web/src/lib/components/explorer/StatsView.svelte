@@ -38,6 +38,11 @@
       label: "stats-compaction-injections",
       color: "var(--chart-4)",
     },
+    {
+      field: "projectInjections",
+      label: "stats-project-injections",
+      color: "var(--chart-5)",
+    },
   ] as const;
   const daily = $derived(data?.daily ?? []);
   const shards = $derived(
@@ -49,7 +54,7 @@
     )
   );
   const peak = $derived(
-    Math.max(1, ...daily.flatMap((day) => metrics.map(({ field }) => day[field])))
+    Math.max(1, ...daily.flatMap((day) => metrics.map(({ field }) => day[field] ?? 0)))
   );
 
   function errorBuckets(day: StatsDaily) {
@@ -185,14 +190,14 @@
                   {#each metrics as metric}
                     <td>
                       <div class="flex min-w-24 items-center gap-3">
-                        <span class="min-w-7 text-end">{day[metric.field]}</span>
+                        <span class="min-w-7 text-end">{day[metric.field] ?? 0}</span>
                         <span
                           class="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted"
                           aria-hidden="true"
                         >
                           <span
                             class="block h-full rounded-full"
-                            style:width={`${(day[metric.field] / peak) * 100}%`}
+                            style:width={`${((day[metric.field] ?? 0) / peak) * 100}%`}
                             style:background={metric.color}
                           ></span>
                         </span>

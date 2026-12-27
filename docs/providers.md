@@ -1,3 +1,10 @@
+---
+description: AI provider configuration for auto-capture and user profile learning.
+keywords: []
+status: Current
+related: [configuration.md]
+---
+
 ## Auto-Capture AI Provider
 
 Auto-capture runs a background AI request to summarize technical work and save it as memory. It needs one of the provider configurations below.

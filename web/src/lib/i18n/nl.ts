@@ -23,6 +23,7 @@ export const nl = {
   "stats-skipped": "Overgeslagen vastleggingen",
   "stats-profile-injections": "Profielinvoegingen",
   "stats-compaction-injections": "Invoegingen bij contextcompressie",
+  "stats-project-injections": "Projectgeheugeninvoegingen",
   "stats-errors": "Fouten",
   "stats-no-errors": "Geen fouten",
   "stats-shards": "Opslagdelen",

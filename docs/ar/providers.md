@@ -1,3 +1,10 @@
+---
+description: AI provider configuration for auto-capture and user profile learning.
+keywords: []
+status: Current
+related: []
+---
+
 ## مزود الذكاء الاصطناعي للالتقاط التلقائي
 
 يشغّل الالتقاط التلقائي طلب ذكاء اصطناعي في الخلفية لتلخيص العمل التقني وحفظه كذاكرة. يحتاج أحد إعدادات المزود أدناه.

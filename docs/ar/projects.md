@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: []
+---
+
 ## مشاركة ذاكرة مشروع واحد عبر مستودعات متداخلة
 
 افتراضيًا يُعرَّف المشروع بمستودع git المحيط، لذا يحصل كل

@@ -1,3 +1,10 @@
+---
+description: Configuration keys for storage, capture, recall, embeddings, the web UI, and the fork DCP integration.
+keywords: [dcp, sidecar, recall]
+status: Current
+related: [backup.md, providers.md, projects.md]
+---
+
 ## Markdown vault backend (`memoryBackend`)
 
 By default memories live only in Turso under `storagePath`. Optionally set a **generic Markdown folder** as the source of truth (Obsidian/Raneto-compatible plain `.md` files — not an Obsidian-specific integration):
@@ -117,6 +124,108 @@ and age restrictions. A successful search with no eligible matches stays empty i
 `relevant`; `both` still fills from recent as usual. Partial-shard warnings do not
 trigger failure fallback. If recent fallback also fails, recall remains empty and
 nonfatal. Missing-query fallback and per-turn refresh behavior are unchanged.
+
+**Fork — post-discovery recall (`memory` mode `recall`).** Upstream recall only
+queries authored user turns, so facts discovered mid-task (paths found via
+read/grep/glob, errors, decisions) never re-enter context. Mode `recall` runs a
+relevance search for a compact query (task description plus touched
+modules/files/features), registers deduped hits into the per-session injected set,
+and delivers the hits through system context on subsequent model requests (never
+as synthetic user prompts or transcript message parts):
+
+```typescript
+memory({
+  mode: "recall",
+  query: "auth token refresh src/auth/session.ts",
+  scope: "project",
+  limit: 5,
+});
+```
+
+- `limit` defaults to `5` and is clamped to `1..20`. Scope and the similarity
+  threshold follow the configured recall settings (`chatMessage.recallScope` /
+  `memory.defaultScope`, top-level `similarityThreshold`); current-session
+  exclusion applies as configured.
+- Gates: mode `recall` requires `chatMessage.enabled`, an active session, and a
+  non-child, non-internal session (child sessions stay excluded unless
+  `chatMessage.captureChildSessions` is `true`). Registration is logged as
+  `Memory recall registered` and, when new hits are added, `Memory context injected`.
+- Opt-in auto-trigger (`recallAutoTriggerEnabled`, default `false`): the first
+  configured edit tool call in a session fires one recall built from the original
+  prompt plus tracked read/grep/glob paths. Firing and skipped runs are logged as
+  `Memory recall auto-trigger fired` / `Memory recall auto-trigger skipped`.
+
+**Fork — DCP sidecar re-injection.** Dynamic Context Pruning (DCP) compresses
+sessions without emitting `session.compacted`, so native compaction restoration
+never runs under DCP. With `dcpSidecarWatchEnabled: true` (default `false`), the
+plugin watches the read-only DCP sidecar (`forkSchemaVersion === 4` strictly;
+unknown schema, parse, or shape failures are unreadable and never throw nor
+advance the change key) and re-injects the active memory set plus a fresh
+relevance search seeded from the newest block summary via system context. Trigger
+sources are `native-compaction` and `dcp-sidecar` (watch plus per-hook
+signature/mtime fallback); the active-set key commits only after a successful
+apply. Invariant: register the memory plugin's context hook **after** DCP when
+both are enabled — the hook logs `Memory plugin context hook enter` for order
+diagnosis, and injected memories are delivered via system context outside the
+DCP message projection.
+
+**Fork — compressed-transcript capture.** `transcriptSource: "compressed"`
+reconstructs the DCP model-facing view (active summaries at their anchors plus
+the raw tail beyond the last covered/captured message) instead of summarizing
+uncompressed history, which includes DCP control noise. Reconstruction replays
+the DCP active set, drops `dcp_ignored` and DCP control messages, omits pruned
+tool evidence as placeholders, and appends anchorless active summaries under an
+explicit marker with a warning log. A per-session watermark at
+`{storagePath}/dcp-capture-watermarks/{sanitizedSessionId}.json` prevents
+re-capture. When the sidecar is missing, expired, or unreadable, capture falls
+back per `compressedFallback` and the fallback is always logged (`DCP sidecar
+fallback`); startup logs the resolved sidecar directory and count (`DCP sidecar
+probe`). The sidecar is read-only input: the plugin never modifies DCP state,
+changes DCP algorithms/storage, or emits custom bus events, and compressed
+capture reuses the existing credential-redaction and `<private>` pipeline.
+
+| Key                        | Default                      | What it does                                                                                                                                                  |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transcriptSource`         | `"native"`                   | `"native"` = upstream host-history capture. `"compressed"` = capture from the reconstructed DCP view above.                                                   |
+| `compressedFallback`       | `"evidence"`                 | Fallback when compressed capture cannot read the sidecar: `"evidence"` (saved capture evidence) or `"native"` (host history). Always logged.                  |
+| `dcpSidecarDir`            | (resolved)                   | Optional sidecar directory override (path expanded). Unset replicates the DCP env-or-homedir builder, re-resolved on every check.                             |
+| `dcpSidecarWatchEnabled`   | `false`                      | Watch the sidecar for compression events and re-inject memory context. Read at startup; runtime toggling relies on the context-hook signature/mtime fallback. |
+| `recallAutoTriggerEnabled` | `false`                      | One-shot post-discovery recall on the first configured edit tool call per session.                                                                            |
+| `recallAutoTriggerTools`   | `["edit", "write", "patch"]` | Tool names that fire the auto-trigger (trimmed, lowercased, deduped).                                                                                         |
+| `autoUpdate`               | `false` (fork)               | Upstream npm cache-clear is neutralized by a fork guard so it cannot overwrite fork edits; `true` only logs a one-time notice.                                |
+
+Recommended configuration for a DCP setup (all fork flags are off by default for
+upstream parity; installing from a local skill directory is unaffected):
+
+```jsonc
+{
+  "transcriptSource": "compressed",
+  "compressedFallback": "evidence",
+  "dcpSidecarWatchEnabled": true,
+  "recallAutoTriggerEnabled": true,
+  "autoUpdate": false,
+}
+```
+
+The plugin does not install or modify user skills. A local skill (for example a
+project-context skill) may instruct the agent to finish discovery phases with a
+terminal `memory` mode `recall` call (project scope, compact query, manual
+`search` as fallback); that instruction lives outside this plugin.
+
+Known limitations of compressed capture (by design in v1, pinned by tests):
+
+- The high-water boundary is the native tail beyond the last covered/captured
+  ID. Kept inter-block messages before that boundary are not re-captured as raw
+  tail.
+- Coverage is block-granular: a block spanning already raw-captured and new
+  messages is captured as a summary once; fully captured blocks are skipped.
+- Native-mode capture does not write the compressed watermark. Switching
+  `transcriptSource` from `native` to `compressed` mid-session can re-capture
+  that window once.
+- Error/question tool input placeholder stubs are not mirrored (capture excludes
+  tool arguments); the anchorless empty-summary log wording is informational.
+- Only `forkSchemaVersion === 4` sidecars are readable. Unknown versions are
+  treated as unreadable and use the configured fallback.
 
 ## Update-on-capture (optional)
 

@@ -57,6 +57,48 @@ export function normalizeChatMessageRecallScope(
   return "default";
 }
 
+export type TranscriptSource = "native" | "compressed";
+export type CompressedFallback = "evidence" | "native";
+
+/** Unknown values fall back to `native` (upstream capture behaviour). */
+export function normalizeTranscriptSource(value: unknown): TranscriptSource {
+  if (value === "compressed") return "compressed";
+  if (value !== undefined && value !== "native") {
+    log(`unknown transcriptSource value ${JSON.stringify(value)}; using "native".`);
+  }
+  return "native";
+}
+
+/** Unknown values fall back to `evidence` (always logged by the caller when used). */
+export function normalizeCompressedFallback(value: unknown): CompressedFallback {
+  if (value === "native") return "native";
+  if (value !== undefined && value !== "evidence") {
+    log(`unknown compressedFallback value ${JSON.stringify(value)}; using "evidence".`);
+  }
+  return "evidence";
+}
+
+/** Default trigger tools for the one-shot post-discovery recall. */
+export const DEFAULT_RECALL_TRIGGER_TOOLS = ["edit", "write", "patch"] as const;
+
+/** Lowercased, trimmed, de-duplicated tool names; empty/invalid input uses the defaults. */
+export function normalizeRecallAutoTriggerTools(value: unknown): string[] {
+  if (value === undefined) return [...DEFAULT_RECALL_TRIGGER_TOOLS];
+  if (!Array.isArray(value)) {
+    log("invalid recallAutoTriggerTools config: expected an array; using defaults.");
+    return [...DEFAULT_RECALL_TRIGGER_TOOLS];
+  }
+  const tools = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry === "string" && entry.trim()) tools.add(entry.trim().toLowerCase());
+  }
+  if (tools.size === 0) {
+    log("recallAutoTriggerTools has no usable entries; using defaults.");
+    return [...DEFAULT_RECALL_TRIGGER_TOOLS];
+  }
+  return [...tools];
+}
+
 export function normalizeDreamingIntervalHours(value: unknown): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     return 24;

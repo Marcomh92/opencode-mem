@@ -7,7 +7,11 @@ import type { ShardInfo } from "../storage/turso/types.js";
 import type { UserProfile } from "../profile/user-profile/types.js";
 
 export type DailyCounter =
-  "captures" | "captureSkipped" | "profileInjections" | "compactionInjections";
+  | "captures"
+  | "captureSkipped"
+  | "profileInjections"
+  | "compactionInjections"
+  | "projectInjections";
 
 export interface ParsedLogLine {
   date: string;
@@ -26,6 +30,8 @@ export interface DailyStats {
   captureSkipped: number;
   profileInjections: number;
   compactionInjections: number;
+  /** Fork: every project-memory context injection (turn-start, recall mode, auto-trigger, post-compression). */
+  projectInjections: number;
   errors: Record<string, number>;
 }
 
@@ -93,6 +99,9 @@ export function classifyLogMessage(message: string): LogClassification {
   if (message.startsWith("Compaction memory injected")) {
     return { counter: "compactionInjections" };
   }
+  if (message.startsWith("Memory context injected")) {
+    return { counter: "projectInjections" };
+  }
 
   if (message.startsWith("Turso ready gate failed")) {
     return { errorBucket: "Turso ready gate failed" };
@@ -130,6 +139,7 @@ function zeroDay(date: string): DailyStats {
     captureSkipped: 0,
     profileInjections: 0,
     compactionInjections: 0,
+    projectInjections: 0,
     errors: {},
   };
 }

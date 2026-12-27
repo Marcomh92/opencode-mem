@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { AIProviderType } from "../ai/ai-provider-type.js";
 import { getDefaultInjectionMarkers } from "../capture/injected-prompt-filter.js";
 import { normalizeBackup } from "./backup.js";
+import { DEFAULT_RECALL_TRIGGER_TOOLS } from "./normalize.js";
 import { DATA_DIR } from "./paths.js";
 import type { OpenCodeMemConfig } from "./schema.js";
 
@@ -33,6 +34,7 @@ export const DEFAULTS: Required<
     | "webServerApiToken"
     | "databaseEncryptionKey"
     | "markdownPath"
+    | "dcpSidecarDir"
   >
 > & {
   embeddingApiUrl?: string;
@@ -59,6 +61,7 @@ export const DEFAULTS: Required<
   webServerApiToken?: string;
   databaseEncryptionKey?: string;
   markdownPath?: string;
+  dcpSidecarDir?: string;
   memory?: {
     defaultScope?: "project" | "all-projects";
   };
@@ -107,7 +110,13 @@ export const DEFAULTS: Required<
   showErrorToasts: true,
   databaseEncryptionEnabled: false,
   databaseEncryptionCipher: "aes256gcm",
-  autoUpdate: true,
+  // Fork: npm auto-update is neutralised so it cannot overwrite fork edits.
+  autoUpdate: false,
+  transcriptSource: "native",
+  compressedFallback: "evidence",
+  dcpSidecarWatchEnabled: false,
+  recallAutoTriggerEnabled: false,
+  recallAutoTriggerTools: [...DEFAULT_RECALL_TRIGGER_TOOLS],
   tursoAutoHeal: true,
   tursoMultiprocessWal: true,
   memory: {

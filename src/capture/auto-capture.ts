@@ -13,6 +13,8 @@ import {
 } from "./capture-context.js";
 import { generateSummary } from "./capture-summary.js";
 import { persistAutoCaptureMemory, updateCapturedMemory } from "./capture-persistence.js";
+import { runCompressedAutoCapture } from "./compressed-auto-capture.js";
+import { showCaptureErrorToast, showCaptureSuccessToast } from "./capture-toasts.js";
 
 export {
   buildMarkdownContext,
@@ -138,7 +140,9 @@ async function runAutoCapture(
   preferSavedEvidence = false
 ): Promise<void> {
   if (preferSavedEvidence) lastCaptures.delete(sessionID);
-  else await continueLastCapture(ctx, sessionID, directory);
+  else if (CONFIG.transcriptSource !== "compressed") {
+    await continueLastCapture(ctx, sessionID, directory);
+  }
 
   const prompts = await userPromptManager.getUncapturedPromptsForSession(sessionID);
   if (prompts.length === 0) {
@@ -150,6 +154,22 @@ async function runAutoCapture(
   }
 
   const maxRetries = CONFIG.autoCaptureMaxRetries ?? CAPTURE_DEFAULTS.autoCaptureMaxRetries;
+  if (CONFIG.transcriptSource === "compressed") {
+    await runCompressedAutoCapture(
+      ctx,
+      sessionID,
+      directory,
+      prompts,
+      maxRetries,
+      preferSavedEvidence,
+      {
+        capturePrompt,
+        isMissingSessionError,
+        getLatestProjectMemory,
+      }
+    );
+    return;
+  }
   const host: CaptureHost = { unavailable: false };
   for (const prompt of prompts) {
     if (
@@ -190,7 +210,7 @@ async function capturePrompt(
   host: CaptureHost,
   preferSavedEvidence = false,
   memoryId: string | null = null
-): Promise<void> {
+): Promise<boolean> {
   let claimedPromptId: string | null = null;
   let attempt = prompt.capture_attempts || 0;
   let phase: "claim" | "context" | "summary" | "persist" = "claim";
@@ -200,10 +220,10 @@ async function capturePrompt(
     let savedEvidence = host.unavailable
       ? await userPromptManager.getCaptureEvidence(prompt.id, directory)
       : null;
-    if (host.unavailable && !savedEvidence) return;
+    if (host.unavailable && !savedEvidence) return false;
     if (!memoryId) {
       if (!(await userPromptManager.claimPrompt(prompt.id))) {
-        return;
+        return false;
       }
       claimedPromptId = prompt.id;
     }
@@ -229,9 +249,9 @@ async function capturePrompt(
               const response = await ctx.client.session.messages({ path: { id: sessionID } });
               if ("error" in response && isMissingSessionError(response.error))
                 throw response.error;
-              if (!Array.isArray(response.data)) return;
+              if (!Array.isArray(response.data)) return false;
               content = getPromptResponse(response.data, prompt.messageId);
-              if (!content) return;
+              if (!content) return false;
               host.messages = response.data;
             }
             answerSize = content.size;
@@ -263,13 +283,13 @@ async function capturePrompt(
                 ? serializeError(missingError)
                 : { error: "Session.NotFoundError", name: "Session.NotFoundError" }),
             });
-            return;
+            return false;
           }
           context = buildEvidenceContext(prompt, savedEvidence);
         }
 
         if (!context) {
-          return;
+          return false;
         }
 
         phase = "summary";
@@ -299,7 +319,7 @@ async function capturePrompt(
           if (answerSize !== undefined) {
             rememberCapture(sessionID, { directory, prompt, memoryId, answerSize });
           }
-          return;
+          return true;
         }
 
         const summaryWithTags =
@@ -347,7 +367,7 @@ async function capturePrompt(
         if (result.success) {
           if (result.action === "skip") {
             lastCaptures.delete(sessionID);
-            return;
+            return false;
           }
           if (!memoryId) {
             await userPromptManager.linkMemoryToPrompt(prompt.id, result.id!);
@@ -365,35 +385,8 @@ async function capturePrompt(
             action: result.action,
           });
 
-          if (CONFIG.showAutoCaptureToasts) {
-            const action = result.action || "add";
-            const toastByAction: Record<string, { title: string; message: string }> = {
-              add: {
-                title: "Memory Captured",
-                message: "Project memory saved from conversation",
-              },
-              update: {
-                title: "Memory Updated",
-                message: "Similar existing memory was rewritten with current facts",
-              },
-              supersede: {
-                title: "Memory Superseded",
-                message: "New memory saved; outdated entry moved to trash",
-              },
-            };
-            const toast = toastByAction[action] ?? toastByAction.add!;
-            await ctx.client?.tui
-              .showToast({
-                body: {
-                  title: toast.title,
-                  message: toast.message,
-                  variant: "success",
-                  duration: 3000,
-                },
-              })
-              .catch(() => {});
-          }
-          return;
+          await showCaptureSuccessToast(ctx, result.action || "add");
+          return true;
         } else {
           throw new Error(`Memory persistence failed: ${result.error || "database write failed"}`);
         }
@@ -416,24 +409,11 @@ async function capturePrompt(
       }
     }
   } catch (error) {
-    const errMsg = serializeError(error).error;
     log(`Auto-capture final error after ${attempt} attempts`, {
       phase,
       ...serializeError(error),
     });
-    if (CONFIG.showErrorToasts) {
-      const shortReason = errMsg.length > 100 ? errMsg.substring(0, 100) + "..." : errMsg;
-      await ctx.client?.tui
-        .showToast({
-          body: {
-            title: "Auto Capture Failed",
-            message: shortReason,
-            variant: "error",
-            duration: 5000,
-          },
-        })
-        .catch(() => {});
-    }
+    await showCaptureErrorToast(ctx, error);
   } finally {
     if (claimedPromptId !== null) {
       try {
@@ -447,6 +427,7 @@ async function capturePrompt(
       }
     }
   }
+  return false;
 }
 
 async function getLatestProjectMemory(containerTag: string): Promise<string | null> {

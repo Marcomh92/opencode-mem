@@ -1,15 +1,15 @@
 import type { MemPluginInput } from "../host/mem-host.js";
 import { isSessionExecutionTerminal } from "../host/mem-host-client.js";
-import { memoryClient } from "../memory/client.js";
-import { buildMemoryProvenanceSuffix } from "../memory/memory-provenance.js";
-import { getTags } from "../memory/tags.js";
 import { performAutoCapture } from "../capture/auto-capture.js";
 import { isCaptureEvidenceEvent } from "../capture/capture-evidence-events.js";
 import { CaptureEvidenceRecorder } from "../capture/capture-evidence.js";
 import { performUserProfileLearning } from "../profile/user-memory-learning.js";
 import { isConfigured, CONFIG } from "../config.js";
 import { log } from "../shared/logger.js";
-import { isInternalCaptureSession, resolveSessionAgent, resolveSessionModel } from "./sessions.js";
+import { isInternalCaptureSession } from "./sessions.js";
+import type { CompressionTrigger } from "./compression-trigger.js";
+
+export { formatMemoriesForCompaction } from "./compression-trigger.js";
 
 interface EventDependencies {
   ctx: MemPluginInput;
@@ -22,6 +22,8 @@ interface EventDependencies {
   runCoalescedRefresh: () => Promise<void>;
   idleTimers: Map<string, ReturnType<typeof setTimeout>>;
   autoCaptureIdleDelayMs: () => number;
+  /** Fork: source-aware compression trigger dispatcher (see compression-trigger.ts). */
+  handleCompressionTrigger?: (trigger: CompressionTrigger) => Promise<boolean>;
 }
 export function createEventHandler({
   ctx,
@@ -34,6 +36,7 @@ export function createEventHandler({
   runCoalescedRefresh,
   idleTimers,
   autoCaptureIdleDelayMs,
+  handleCompressionTrigger,
 }: EventDependencies) {
   const { directory } = ctx;
   return async (input: { event: { type: string; properties?: any } }) => {
@@ -140,120 +143,9 @@ export function createEventHandler({
       const sessionID = event.properties?.sessionID;
       if (!isConfigured() || !CONFIG.compaction.enabled) return;
       if (!sessionID) return;
-
-      try {
-        const tags = getTags(directory);
-
-        const memoriesResult = await memoryClient.searchMemoriesBySessionID(
-          sessionID,
-          tags.project.tag,
-          CONFIG.compaction.memoryLimit
-        );
-
-        if (!memoriesResult.success || memoriesResult.results.length === 0) {
-          return;
-        }
-
-        const memoryContext = formatMemoriesForCompaction(memoriesResult.results);
-        const agent = await resolveSessionAgent(ctx.client, sessionID);
-        if (!agent) {
-          log("Compaction: skipped memory injection because session agent could not be resolved", {
-            sessionID,
-          });
-          return;
-        }
-        const current = await resolveSessionModel(ctx.client, sessionID);
-
-        await ctx.client.session.prompt({
-          path: { id: sessionID },
-          body: {
-            parts: [
-              {
-                id: `prt-compaction-${Date.now()}`,
-                type: "text",
-                text: memoryContext,
-                synthetic: true,
-              },
-            ],
-            noReply: true,
-            agent,
-            ...(current ? { model: current.model } : {}),
-            ...(current?.variant ? { variant: current.variant } : {}),
-          },
-        });
-
-        if (ctx.client?.tui) {
-          await ctx.client.tui
-            .showToast({
-              body: {
-                title: "Memory Restored",
-                message: `${memoriesResult.results.length} memories injected after compaction`,
-                variant: "success",
-                duration: 3000,
-              },
-            })
-            .catch(() => {});
-        }
-
-        log("Compaction memory injected", {
-          sessionID,
-          count: memoriesResult.results.length,
-          agent: agent ?? null,
-          model: current ? `${current.model.providerID}/${current.model.modelID}` : null,
-        });
-      } catch (error) {
-        log("Compaction handler error", { error: String(error) });
-      }
+      // Source-aware trigger abstraction: native compaction keeps upstream
+      // restoration; the DCP sidecar source re-injects via system context.
+      await handleCompressionTrigger?.({ source: "native-compaction", sessionID });
     }
   };
-}
-const EMBEDDED_TAGS_FOOTER_RE = /\n*Tags: ([^\n]*)\s*$/;
-
-function normalizeTagsKey(tags: string[]): string {
-  return tags
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0)
-    .sort()
-    .join("\0");
-}
-
-function stripMatchingEmbeddedTagsFooter(memory: string, tags: string[]): string {
-  const match = memory.match(EMBEDDED_TAGS_FOOTER_RE);
-  if (!match) {
-    return memory;
-  }
-
-  const footerValue = match[1];
-  if (footerValue === undefined) {
-    return memory;
-  }
-
-  const embeddedTags = footerValue
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0);
-
-  if (normalizeTagsKey(embeddedTags) !== normalizeTagsKey(tags)) {
-    return memory;
-  }
-
-  return memory.replace(EMBEDDED_TAGS_FOOTER_RE, "");
-}
-
-export function formatMemoriesForCompaction(memories: any[]): string {
-  let output = `## Restored Session Memory\n\n`;
-
-  memories.forEach((m, i) => {
-    const tags = Array.isArray(m.tags) ? m.tags : [];
-    const body =
-      tags.length > 0 ? stripMatchingEmbeddedTagsFooter(m.memory ?? "", tags) : (m.memory ?? "");
-
-    output += `### Memory ${i + 1}${buildMemoryProvenanceSuffix(m)}\n`;
-    output += `${body}\n\n`;
-    if (tags.length > 0) {
-      output += `Tags: ${tags.join(", ")}\n\n`;
-    }
-  });
-
-  return output;
 }

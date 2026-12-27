@@ -5,6 +5,7 @@ import { isConfigured, CONFIG } from "../config.js";
 import type { MemoryType } from "../types/index.js";
 import { getLanguageName } from "../shared/language-detector.js";
 import type { MemoryScope } from "../memory/client.js";
+import { executeRecallMode } from "./recall-tool.js";
 
 import {
   executeBackupTool,
@@ -14,16 +15,22 @@ import {
   type BackupContext,
 } from "./backup-tool.js";
 
+/**
+ * Creates the unified `memory` tool handler. `client` is optional and only used
+ * by recall mode to gate child sessions (host client shape is not narrowed here).
+ */
 export function createMemoryTool(
   directory: string,
   tags: ReturnType<typeof getTags>,
-  canUseStorage: () => Promise<boolean>
+  canUseStorage: () => Promise<boolean>,
+  client?: unknown
 ) {
   return async (
     args: BackupFields & {
       mode?:
         | "add"
         | "search"
+        | "recall"
         | "profile"
         | "list"
         | "forget"
@@ -47,7 +54,7 @@ export function createMemoryTool(
       dryRun?: boolean;
       allowLinkedSource?: boolean;
     },
-    toolContext?: BackupContext
+    toolContext?: BackupContext & { sessionID?: string }
   ) => {
     if (!isConfigured()) {
       return JSON.stringify({
@@ -133,6 +140,14 @@ export function createMemoryTool(
                 args: ["query"],
               },
               {
+                command: "recall",
+                description:
+                  "Search memories and inject new hits into this session's active context for subsequent model requests (MATCH USER LANGUAGE: " +
+                  langName +
+                  ")",
+                args: ["query", "limit?", "scope?"],
+              },
+              {
                 command: "profile",
                 description:
                   "View user profile or save an explicit preference (provide content to write)",
@@ -203,6 +218,17 @@ export function createMemoryTool(
           if (!searchRes.success) return JSON.stringify({ success: false, error: searchRes.error });
           return formatSearchResults(args.query, searchRes, args.limit);
         }
+
+        case "recall":
+          return executeRecallMode({
+            query: args.query,
+            scope: args.scope,
+            limit: args.limit,
+            sessionID: toolContext?.sessionID,
+            directory,
+            projectTag: tags.project.tag,
+            client,
+          });
 
         case "profile": {
           if (args.query) {

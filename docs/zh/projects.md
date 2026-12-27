@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: []
+---
+
 ## 在嵌套仓库间共享同一项目记忆
 
 默认情况下，项目由其包围的 git 仓库标识，因此每个

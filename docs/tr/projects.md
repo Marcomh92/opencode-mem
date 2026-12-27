@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: []
+---
+
 ## İç içe repolar arasında tek proje belleğini paylaşma
 
 Varsayılan olarak bir proje, onu çevreleyen git deposuyla tanımlanır; bu nedenle her

@@ -17,47 +17,23 @@ type UpdateResult =
   | { updated: false };
 
 const PACKAGE_NAME = "opencode-mem";
+let forkAutoUpdateNoticeLogged = false;
 
-export function startAutoUpdate(ctx: MemPluginInput, enabled: boolean): void {
+/**
+ * Fork guard: the upstream behaviour deletes OpenCode's cached plugin directory
+ * to force a reinstall from npm, which would overwrite fork edits. The fork is
+ * installed from a local path, so the runtime never calls `checkAutoUpdate`;
+ * this export is kept for tests/imports and only logs a one-time notice when a
+ * config still sets `autoUpdate: true`.
+ */
+export function startAutoUpdate(_ctx: MemPluginInput, enabled: boolean): void {
   if (!enabled) return;
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
-  void checkAutoUpdate(controller.signal)
-    .then((result) => {
-      if ("skippedMajor" in result && result.skippedMajor) {
-        setTimeout(() => {
-          void ctx.client.tui
-            .showToast({
-              body: {
-                title: "opencode-mem major update available",
-                message: `${result.latest} is available (you are on ${result.current}). Plugin auto-update stays on the same major — change the OpenCode plugin spec (for example opencode-mem@3) when you want that major.`,
-                variant: "info",
-                duration: 9000,
-              },
-            })
-            .catch(() => {});
-        }, 5000);
-        return;
-      }
-      if (!result.updated) return;
-      setTimeout(() => {
-        void ctx.client.tui
-          .showToast({
-            body: {
-              title: "opencode-mem update ready",
-              message: `Updated ${result.name} from ${result.current} to ${result.latest}. Restart OpenCode to finish.`,
-              variant: "info",
-              duration: 7000,
-            },
-          })
-          .catch(() => {});
-      }, 5000);
-    })
-    .catch((error) => {
-      log("auto-update check failed", { error: String(error) });
-    })
-    .finally(() => clearTimeout(timeout));
+  if (!forkAutoUpdateNoticeLogged) {
+    forkAutoUpdateNoticeLogged = true;
+    log("Fork build: npm auto-update disabled; install the fork from its local path", {
+      configuredAutoUpdate: true,
+    });
+  }
 }
 
 export type AutoUpdateDeps = {

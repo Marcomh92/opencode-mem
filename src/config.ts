@@ -57,6 +57,11 @@ export {
   normalizeUpdateOnCaptureMaxCandidates,
   normalizeDreamingRelatedThreshold,
   normalizeInjectionMarkers,
+  normalizeTranscriptSource,
+  normalizeCompressedFallback,
+  normalizeRecallAutoTriggerTools,
+  type TranscriptSource,
+  type CompressedFallback,
 } from "./config/normalize.js";
 
 ensureConfigExists();

@@ -8,6 +8,7 @@ import {
   type ToolCallInfo,
 } from "./capture-tool-evidence.js";
 import { filterInjectedParts } from "./injected-prompt-filter.js";
+import { isDcpControlMessage, isDcpIgnoredMessage } from "../dcp/replay.js";
 
 const MAX_TOOL_INPUT_LENGTH = 100;
 const DEFAULT_AUTO_CAPTURE_MAX_CONTEXT_BYTES = 131072;
@@ -23,6 +24,9 @@ const SUMMARY_ANALYSIS_SUFFIX = `Analyze this conversation. If it contains techn
  */
 function isAuthoredPrompt(message: any): boolean {
   if (message.info?.role !== "user") return false;
+  // DCP notification/control messages are plugin traffic, not a new user turn;
+  // they must not end the answer window in native capture mode.
+  if (isDcpIgnoredMessage(message) || isDcpControlMessage(message)) return false;
   const parts = message.parts ?? [];
   const { filterInjectedPrompts, injectionMarkers } = CONFIG.chatMessage ?? {};
   const markers = filterInjectedPrompts === false ? [] : injectionMarkers;
@@ -63,6 +67,26 @@ function asToolResult(message: any): any {
     info: { ...message.info, role: "assistant" },
     parts: [{ type: "tool", id: message.info.id, name: "background result", state }],
   };
+}
+
+/**
+ * Native message ids in the response window after a prompt (inclusive of the
+ * prompt message itself), matching `getAIResponseMessages` boundaries. Used by
+ * compressed-mode fallback captures so a later sidecar capture never re-reads
+ * segments already captured natively.
+ */
+export function getResponseMessageIds(messages: any[], promptMessageId: string): string[] {
+  const promptIndex = messages.findIndex((m: any) => m.info?.id === promptMessageId);
+  if (promptIndex === -1) return [];
+  const ids: string[] = [];
+  const promptId = messages[promptIndex]?.info?.id;
+  if (typeof promptId === "string") ids.push(promptId);
+  const window = getAIResponseMessages(messages, promptMessageId) ?? [];
+  for (const message of window) {
+    const id = message?.info?.id;
+    if (typeof id === "string" && id) ids.push(id);
+  }
+  return ids;
 }
 
 export function getPromptResponse(messages: any[], messageId: string) {

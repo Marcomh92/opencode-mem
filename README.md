@@ -13,6 +13,8 @@ Languages: **🇬🇧** | [🇩🇪](./.github/i18n/README.de.md) | [🇨🇳](.
 
 A persistent memory system for AI coding agents that enables long-term context retention across sessions using local vector database technology.
 
+> **Fork notice:** this checkout is a fork of `tickernelz/opencode-mem` v3.2.1 (base commit `8cc1859`) targeting the OpenCode V2 plugin surface, installed from a local path (see [Using a local checkout](#using-a-local-checkout)). Fork additions cover setups where Dynamic Context Pruning (DCP) compresses sessions instead of native OpenCode compaction: post-discovery recall, DCP sidecar-triggered memory re-injection, and capture from the reconstructed compressed transcript. All fork flags default to upstream behaviour (see [Configuration Essentials](#configuration-essentials) and [`docs/configuration.md`](docs/configuration.md)). The npm badges and upstream links below refer to the upstream project; the MIT `LICENSE` is retained.
+
 ## Core Features
 
 - **Local database:** embedded Turso with native vector search, stored under `storagePath`. No separate vector database.
@@ -26,6 +28,8 @@ A persistent memory system for AI coding agents that enables long-term context r
 - **Privacy:** `<private>` tags, credential redaction before capture, and optional encryption at rest.
 - **Portability:** optional Markdown vault backend, and `memory` tool `export` / `import` / `migrate` for moved or copied projects.
 - **[Backup & Sync](docs/backup.md):** export and restore JSON, schedule local snapshots, or use a private Git repository for one-way backup or two-way sync across devices.
+- **Fork: post-discovery recall:** `memory` mode `recall` registers relevance-search hits for persistent per-session injection after discovery work (opt-in auto-trigger on the first edit tool call).
+- **Fork: DCP integration (opt-in):** re-inject memory context after DCP compression via the read-only DCP sidecar (`forkSchemaVersion` 4), and optionally auto-capture from the reconstructed compressed transcript instead of uncompressed history with DCP control noise.
 
 ## Memory credential redaction
 
@@ -136,11 +140,13 @@ across majors (`2.x` → `3.0`). That host path does **not** read
 `opencode-mem@latest-2`. Pin an exact version (for example `opencode-mem@3.0.4`)
 if you want OpenCode to leave the install alone.
 
-Separately, when the plugin is installed under an OpenCode `@latest` / range
-wrapper and `autoUpdate: true` in `opencode-mem.jsonc` (default), the plugin
-clears that cached install for a newer **same-major** npm release and asks you
-to restart. That switch does not hold an `@latest` entry on an older major.
-Pinned wrappers like `opencode-mem@3.0.4` are never cleared by the plugin either.
+Separately, upstream `autoUpdate` in `opencode-mem.jsonc` cleared the cached
+install for a newer **same-major** npm release. **Fork:** `autoUpdate` defaults
+to `false` and the mechanism is neutralized by a fork guard
+(`startAutoUpdate` is a no-op; `checkAutoUpdate` is kept) so an npm reinstall can
+never overwrite fork edits — setting `autoUpdate: true` only logs a one-time
+notice. Install this fork from its local path instead of an `@latest` / range
+wrapper, which OpenCode itself may still replace.
 For legacy DiskANN stores, complete the [upgrade step](#upgrading-from-legacy-sqlite-shards) first. See [docs/MIGRATION-3.0.md](https://github.com/tickernelz/opencode-mem/blob/40ba2ff/docs/MIGRATION-3.0.md).
 
 ### Automatic memory context on OpenCode v2
@@ -156,6 +162,15 @@ The rebuilt context may differ from the original as memories and the profile evo
 Restoration does not capture a synthetic user prompt or store a second copy of the
 memory text in OpenCode plugin storage. Compaction invalidates the cached automatic
 context; the existing compaction-memory restoration also continues to run.
+
+Fork additions in DCP setups (opt-in, off by default): `memory` mode `recall`
+registers post-discovery search hits into the same per-session injected set, and
+with `dcpSidecarWatchEnabled: true` a DCP sidecar change re-injects the active
+memory set plus a fresh search seeded from the newest block summary. Register
+the memory plugin's context hook **after** DCP when both plugins are enabled
+(hook entry is logged as `Memory plugin context hook enter`); injected memories
+are delivered via system context, never as message parts. See
+[`docs/configuration.md`](docs/configuration.md#chat-message-capture-and-injection-chatmessage).
 
 ### Using a local checkout
 
@@ -199,10 +214,10 @@ You do **not** need to ask OpenCode to “remember” things for the plugin to w
 
 ### Automatic vs manual memory
 
-| Approach                                               | When it runs                                        | What you do                                                                                        |
-| ------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Auto-capture** (`autoCaptureEnabled: true`, default) | After conversation turns when the session goes idle | Nothing — extraction is automatic                                                                  |
-| **Manual** `memory` tool / commands                    | On demand                                           | `add`, `search`, `list`, `profile`, `forget`, `list-shards`, `migrate`, `export`, `import`, `help` |
+| Approach                                               | When it runs                                        | What you do                                                                                                  |
+| ------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Auto-capture** (`autoCaptureEnabled: true`, default) | After conversation turns when the session goes idle | Nothing — extraction is automatic                                                                            |
+| **Manual** `memory` tool / commands                    | On demand                                           | `add`, `search`, `recall`, `list`, `profile`, `forget`, `list-shards`, `migrate`, `export`, `import`, `help` |
 
 Manual search/add/list still work even if auto-capture has no provider configured. Auto-capture and user profile learning need a provider that can return structured/tool-call output.
 
@@ -226,7 +241,7 @@ Rule of thumb: lasting always-on project instructions → `AGENTS.md`; growing w
 
 ### Health stats
 
-The web UI's **Stats** tab (at `/stats`) shows memory-system health at a glance: totals per scope, per-shard memory counts with stale/missing-shard warnings and a same-tag duplication proxy, the active user-profile version, and a 14-day activity series (captures, skipped captures, profile/compaction injections, and errors bucketed by message) parsed from the plugin's own structured logs in `~/.opencode-mem/`. It is read-only — `GET /api/v2/stats` — and degrades per section if a database is unavailable, so it keeps reporting during incidents.
+The web UI's **Stats** tab (at `/stats`) shows memory-system health at a glance: totals per scope, per-shard memory counts with stale/missing-shard warnings and a same-tag duplication proxy, the active user-profile version, and a 14-day activity series (captures, skipped captures, profile/compaction injections, and errors bucketed by message) parsed from the plugin's own structured logs in `~/.opencode-mem/`. The fork adds a zero-filled daily `projectInjections` counter (classified from `Memory context injected` log lines), exposed via `/api/v2/stats` and the Stats view column. It is read-only — `GET /api/v2/stats` — and degrades per section if a database is unavailable, so it keeps reporting during incidents.
 
 ### Intelligent prompt-based memory extraction
 
@@ -301,6 +316,7 @@ Automatic backups are off by default. Configure [`backup` globally](docs/configu
 memory({ mode: "add", content: "Project uses microservices architecture" });
 memory({ mode: "search", query: "architecture decisions" });
 memory({ mode: "search", query: "architecture decisions", scope: "all-projects" });
+memory({ mode: "recall", query: "auth token refresh src/auth/session.ts", scope: "project" });
 memory({ mode: "profile" });
 memory({ mode: "list", limit: 10 });
 memory({ mode: "list-shards" });
@@ -330,18 +346,24 @@ rewrite existing files.
 
 Commonly tuned top-level options:
 
-| Option                                                                | Default                         | What it does                                                                                                                        |
-| --------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `storagePath`                                                         | `"~/.opencode-mem/data"`        | Where the memory databases live.                                                                                                    |
-| `webServerEnabled` / `webServerPort` / `webServerHost`                | `true` / `4747` / `"127.0.0.1"` | Web UI server switch, port and bind address.                                                                                        |
-| `autoCaptureEnabled`                                                  | `true`                          | Summarize idle sessions into memories (needs a provider, see [Auto-Capture AI Provider](#auto-capture-ai-provider)).                |
-| `autoCaptureIdleDelayMs` / `autoCaptureIdleResetOnPrompt`             | `10000` / `false`               | Idle wait before that summary runs, and whether returning to the session drops a pending run.                                       |
-| `similarityThreshold` / `maxMemories`                                 | `0.6` / `10`                    | Minimum similarity score and maximum number of results for memory search.                                                           |
-| `injectProfile`                                                       | `true`                          | Inject the user profile (preferences, patterns, workflows) into the AI context.                                                     |
-| `deduplicationEnabled` / `deduplicationSimilarityThreshold`           | `true` / `0.9`                  | Allow manual duplicate removal in the Web UI or API. Pinned memories are kept.                                                      |
-| `autoCleanupEnabled` / `autoCleanupRetentionDays`                     | `true` / `30`                   | At most once a day, delete prompts older than, and memories not updated within, the retention window. Pinned memories are kept.     |
-| `showAutoCaptureToasts` / `showUserProfileToasts` / `showErrorToasts` | `true`                          | Toasts for auto-capture, profile updates and errors.                                                                                |
-| `autoUpdate`                                                          | `true`                          | Clear OpenCode's cached install for a newer same-major npm release (does not stop OpenCode from following `@latest` across majors). |
+| Option                                                                | Default                         | What it does                                                                                                                           |
+| --------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `storagePath`                                                         | `"~/.opencode-mem/data"`        | Where the memory databases live.                                                                                                       |
+| `webServerEnabled` / `webServerPort` / `webServerHost`                | `true` / `4747` / `"127.0.0.1"` | Web UI server switch, port and bind address.                                                                                           |
+| `autoCaptureEnabled`                                                  | `true`                          | Summarize idle sessions into memories (needs a provider, see [Auto-Capture AI Provider](#auto-capture-ai-provider)).                   |
+| `autoCaptureIdleDelayMs` / `autoCaptureIdleResetOnPrompt`             | `10000` / `false`               | Idle wait before that summary runs, and whether returning to the session drops a pending run.                                          |
+| `similarityThreshold` / `maxMemories`                                 | `0.6` / `10`                    | Minimum similarity score and maximum number of results for memory search.                                                              |
+| `injectProfile`                                                       | `true`                          | Inject the user profile (preferences, patterns, workflows) into the AI context.                                                        |
+| `deduplicationEnabled` / `deduplicationSimilarityThreshold`           | `true` / `0.9`                  | Allow manual duplicate removal in the Web UI or API. Pinned memories are kept.                                                         |
+| `autoCleanupEnabled` / `autoCleanupRetentionDays`                     | `true` / `30`                   | At most once a day, delete prompts older than, and memories not updated within, the retention window. Pinned memories are kept.        |
+| `showAutoCaptureToasts` / `showUserProfileToasts` / `showErrorToasts` | `true`                          | Toasts for auto-capture, profile updates and errors.                                                                                   |
+| `autoUpdate`                                                          | `false` (fork)                  | Upstream npm cache-clear neutralized by a fork guard so it cannot overwrite fork edits; `true` only logs a one-time notice.            |
+| `transcriptSource` / `compressedFallback`                             | `"native"` / `"evidence"`       | Fork: capture from native history, or from the reconstructed DCP compressed view with logged evidence/native fallback.                 |
+| `dcpSidecarDir`                                                       | (DCP builder)                   | Fork: optional DCP sidecar directory override (path expanded); unset re-resolves the DCP env-or-homedir location.                      |
+| `dcpSidecarWatchEnabled` / `recallAutoTriggerEnabled`                 | `false` / `false`               | Fork: watch the DCP sidecar to re-inject memory after compression; one-shot recall on the first configured edit tool call per session. |
+| `recallAutoTriggerTools`                                              | `["edit","write","patch"]`      | Fork: tool names that fire the post-discovery recall auto-trigger.                                                                     |
+
+Recommended fork configuration for DCP setups: `transcriptSource: "compressed"`, `compressedFallback: "evidence"`, `dcpSidecarWatchEnabled: true`, `recallAutoTriggerEnabled: true`, `autoUpdate: false` (details and limitations in [`docs/configuration.md`](docs/configuration.md#chat-message-capture-and-injection-chatmessage) and [`opencode-mem.example.jsonc`](opencode-mem.example.jsonc)).
 
 Profile context limits are set by `userProfileInjectPreferences` (default `5`), `userProfileInjectPatterns` (`5`), and `userProfileInjectWorkflows` (`3`). These control how many items are injected into the LLM conversation, not how many are displayed in the web UI.
 

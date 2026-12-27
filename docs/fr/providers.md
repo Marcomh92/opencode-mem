@@ -1,3 +1,10 @@
+---
+description: AI provider configuration for auto-capture and user profile learning.
+keywords: []
+status: Current
+related: []
+---
+
 ## Fournisseur IA de l'auto-capture
 
 L'auto-capture exécute une requête IA en arrière-plan pour résumer le travail technique et le sauvegarder comme mémoire. Elle a besoin de l'une des configurations de fournisseur ci-dessous.

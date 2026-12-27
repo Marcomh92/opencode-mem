@@ -1,3 +1,10 @@
+---
+description: Configuration keys for storage, capture, recall, embeddings, and the web UI.
+keywords: []
+status: Current
+related: []
+---
+
 ## Markdown-vault-backend (`memoryBackend`)
 
 Standaard leven herinneringen alleen in Turso onder `storagePath`. Optioneel kun je een **generieke Markdown-map** als bron van waarheid zetten (Obsidian-/Raneto-compatibele platte `.md`-bestanden — geen Obsidian-specifieke integratie):

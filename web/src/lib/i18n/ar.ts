@@ -23,6 +23,7 @@ export const ar = {
   "stats-skipped": "عمليات الالتقاط المتخطاة",
   "stats-profile-injections": "إدراجات الملف الشخصي",
   "stats-compaction-injections": "إدراجات ضغط السياق",
+  "stats-project-injections": "إدراجات ذاكرة المشروع",
   "stats-errors": "الأخطاء",
   "stats-no-errors": "لا توجد أخطاء",
   "stats-shards": "أجزاء التخزين",

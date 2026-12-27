@@ -23,6 +23,7 @@ export const de = {
   "stats-skipped": "Übersprungene Erfassungen",
   "stats-profile-injections": "Profileinfügungen",
   "stats-compaction-injections": "Einfügungen bei Komprimierung",
+  "stats-project-injections": "Projektgedächtnis-Einfügungen",
   "stats-errors": "Fehler",
   "stats-no-errors": "Keine Fehler",
   "stats-shards": "Speicher-Shards",

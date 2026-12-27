@@ -2,6 +2,7 @@ import type { Context } from "@opencode/plugin/promise/plugin";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { isCaptureEvidenceEvent } from "../capture/capture-evidence-events.js";
+import { toMemHostMessage } from "./mem-host-message.js";
 import type { MemToastPayload } from "./toast-rpc.js";
 
 type TextPart = { type?: string; text?: string; metadata?: unknown };
@@ -81,57 +82,6 @@ function parseJson(text: string): unknown {
   }
 
   return lastParsed;
-}
-
-function toMemHostMessage(message: any, sessionID: string): any {
-  if (message.type === "user" || message.type === "synthetic" || message.type === "system") {
-    return {
-      info: { id: message.id, sessionID, role: "user", agent: message.agent },
-      parts: [
-        {
-          id: `${message.id}-text`,
-          sessionID,
-          messageID: message.id,
-          type: "text",
-          text: message.text ?? "",
-          synthetic: message.type !== "user",
-        },
-      ],
-    };
-  }
-  if (message.type === "assistant") {
-    return {
-      info: {
-        id: message.id,
-        sessionID,
-        role: "assistant",
-        agent: message.agent,
-        mode: message.agent,
-      },
-      parts: (message.content ?? []).map((part: any, index: number) => ({
-        id: part.id ?? `${message.id}-${index}`,
-        sessionID,
-        messageID: message.id,
-        ...part,
-      })),
-    };
-  }
-  if (message.type === "compaction") {
-    return {
-      info: {
-        id: message.id,
-        sessionID,
-        role: "assistant",
-        summary: true,
-        mode: "compaction",
-      },
-      parts: [],
-    };
-  }
-  return {
-    info: { id: message.id ?? randomUUID(), sessionID, role: "assistant" },
-    parts: [],
-  };
 }
 
 function sessionIDFrom(input: any): string | undefined {

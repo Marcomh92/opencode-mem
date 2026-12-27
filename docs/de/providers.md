@@ -1,3 +1,10 @@
+---
+description: AI provider configuration for auto-capture and user profile learning.
+keywords: []
+status: Current
+related: []
+---
+
 ## Auto-Capture-KI-Provider
 
 Auto-Capture führt eine Hintergrund-KI-Anfrage aus, um technische Arbeit zusammenzufassen und als Memory zu speichern. Es braucht eine der Provider-Konfigurationen unten.

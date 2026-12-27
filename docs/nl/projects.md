@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: []
+---
+
 ## Eén projectgeheugen delen over geneste repo’s
 
 Standaard wordt een project geïdentificeerd door zijn omsluitende git-repository, dus elke

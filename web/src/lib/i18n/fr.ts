@@ -23,6 +23,7 @@ export const fr = {
   "stats-skipped": "Captures ignorées",
   "stats-profile-injections": "Injections de profil",
   "stats-compaction-injections": "Injections de compaction",
+  "stats-project-injections": "Injections de mémoire projet",
   "stats-errors": "Erreurs",
   "stats-no-errors": "Aucune erreur",
   "stats-shards": "Shards de stockage",

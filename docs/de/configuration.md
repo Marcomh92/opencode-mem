@@ -1,3 +1,10 @@
+---
+description: Configuration keys for storage, capture, recall, embeddings, and the web UI.
+keywords: []
+status: Current
+related: []
+---
+
 ## Markdown-Vault-Backend (`memoryBackend`)
 
 Standardmäßig liegen Memories nur in Turso unter `storagePath`. Optional kannst du einen **generischen Markdown-Ordner** als Source of Truth setzen (Obsidian-/Raneto-kompatible reine `.md`-Dateien — keine Obsidian-spezifische Integration):

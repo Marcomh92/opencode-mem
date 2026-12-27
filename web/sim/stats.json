@@ -78,6 +78,7 @@
         "captureSkipped": 2,
         "profileInjections": 12,
         "compactionInjections": 1,
+        "projectInjections": 2,
         "errors": {}
       },
       {
@@ -86,6 +87,7 @@
         "captureSkipped": 3,
         "profileInjections": 18,
         "compactionInjections": 0,
+        "projectInjections": 2,
         "errors": {}
       },
       {
@@ -94,6 +96,7 @@
         "captureSkipped": 1,
         "profileInjections": 15,
         "compactionInjections": 2,
+        "projectInjections": 5,
         "errors": {}
       },
       {
@@ -102,6 +105,7 @@
         "captureSkipped": 4,
         "profileInjections": 21,
         "compactionInjections": 0,
+        "projectInjections": 4,
         "errors": { "listMemories": 2 }
       },
       {
@@ -110,6 +114,7 @@
         "captureSkipped": 2,
         "profileInjections": 10,
         "compactionInjections": 1,
+        "projectInjections": 2,
         "errors": {}
       },
       {
@@ -118,6 +123,7 @@
         "captureSkipped": 0,
         "profileInjections": 16,
         "compactionInjections": 0,
+        "projectInjections": 2,
         "errors": {}
       },
       {
@@ -126,6 +132,7 @@
         "captureSkipped": 5,
         "profileInjections": 13,
         "compactionInjections": 3,
+        "projectInjections": 6,
         "errors": {}
       },
       {
@@ -134,6 +141,7 @@
         "captureSkipped": 2,
         "profileInjections": 19,
         "compactionInjections": 1,
+        "projectInjections": 5,
         "errors": {}
       },
       {
@@ -142,6 +150,7 @@
         "captureSkipped": 9,
         "profileInjections": 8,
         "compactionInjections": 0,
+        "projectInjections": 1,
         "errors": {
           "Failed to load skills for OpenCode registration": 61,
           "Turso ready gate failed": 2
@@ -153,6 +162,7 @@
         "captureSkipped": 11,
         "profileInjections": 7,
         "compactionInjections": 0,
+        "projectInjections": 2,
         "errors": { "Failed to load skills for OpenCode registration": 74 }
       },
       {
@@ -161,6 +171,7 @@
         "captureSkipped": 8,
         "profileInjections": 9,
         "compactionInjections": 1,
+        "projectInjections": 4,
         "errors": { "Failed to load skills for OpenCode registration": 58 }
       },
       {
@@ -169,6 +180,7 @@
         "captureSkipped": 10,
         "profileInjections": 6,
         "compactionInjections": 0,
+        "projectInjections": 4,
         "errors": {
           "Failed to load skills for OpenCode registration": 49,
           "Turso ready gate failed": 12,
@@ -181,6 +193,7 @@
         "captureSkipped": 3,
         "profileInjections": 17,
         "compactionInjections": 2,
+        "projectInjections": 3,
         "errors": { "listMemories": 1 }
       },
       {
@@ -189,6 +202,7 @@
         "captureSkipped": 1,
         "profileInjections": 11,
         "compactionInjections": 0,
+        "projectInjections": 2,
         "errors": {}
       }
     ]

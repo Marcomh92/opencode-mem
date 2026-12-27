@@ -1,3 +1,10 @@
+---
+description: AI provider configuration for auto-capture and user profile learning.
+keywords: []
+status: Current
+related: []
+---
+
 ## Otomatik yakalama AI sağlayıcısı
 
 Otomatik yakalama, teknik çalışmayı özetlemek ve bellek olarak kaydetmek için arka planda bir AI isteği çalıştırır. Aşağıdaki sağlayıcı yapılandırmalarından birine ihtiyaç duyar.

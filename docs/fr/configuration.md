@@ -1,3 +1,10 @@
+---
+description: Configuration keys for storage, capture, recall, embeddings, and the web UI.
+keywords: []
+status: Current
+related: []
+---
+
 ## Backend coffre Markdown (`memoryBackend`)
 
 Par défaut, les mémoires vivent uniquement dans Turso sous `storagePath`. Vous pouvez optionnellement définir un **dossier Markdown générique** comme source de vérité (fichiers `.md` simples compatibles Obsidian/Raneto — pas une intégration spécifique à Obsidian) :

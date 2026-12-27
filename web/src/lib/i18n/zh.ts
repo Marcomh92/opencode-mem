@@ -23,6 +23,7 @@ export const zh = {
   "stats-skipped": "跳过捕获",
   "stats-profile-injections": "画像注入",
   "stats-compaction-injections": "上下文压缩注入",
+  "stats-project-injections": "项目记忆注入",
   "stats-errors": "错误",
   "stats-no-errors": "无错误",
   "stats-shards": "存储分片",

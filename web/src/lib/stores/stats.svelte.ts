@@ -22,6 +22,8 @@ export type StatsDaily = {
   captureSkipped: number;
   profileInjections: number;
   compactionInjections: number;
+  /** Absent on older/partial payloads (treated as 0 by the view). */
+  projectInjections?: number;
   errors: Record<string, number>;
 };
 

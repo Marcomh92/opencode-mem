@@ -1,3 +1,10 @@
+---
+description: Backup, restore, and Git sync for opencode-mem memories.
+keywords: []
+status: Current
+related: [configuration.md]
+---
+
 # Backup and restore
 
 Configure backups only in the [global JSONC file](configuration.md#backup--sync-backup). No web server or GitHub API token is needed. Use the `memory` tool in OpenCode for manual operations. Automatic runs are off by default and run only while the plugin is active.

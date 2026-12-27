@@ -192,16 +192,21 @@ export interface LoadRecallOptions {
   excludeCurrentSession: boolean;
   maxAgeDays?: number;
   similarityThreshold: number;
+  /** Fork: explicit scope override (memory tool `scope` argument). */
+  scopeOverride?: MemoryScope;
+  /** Fork: false keeps recall mode search-only (no recent-listing fallback on semantic failure). */
+  fallbackToRecent?: boolean;
 }
 
 /**
  * Select memories for chat auto-injection according to chatMessage.recall.
- * Falls back to recent listing when relevant/both is requested but no query text
- * is available (e.g. V2 context rehydrate without a fresh prompt), or semantic
- * search fails. Successful searches with no eligible matches are not failures.
+ * Unless `fallbackToRecent` is false, falls back to recent listing when
+ * relevant/both is requested but no query text is available (e.g. V2 context
+ * rehydrate without a fresh prompt), or semantic search fails. Successful
+ * searches with no eligible matches are not failures.
  */
 export async function loadRecallMemories(opts: LoadRecallOptions): Promise<RecallMemory[]> {
-  const scope = resolveRecallScope(opts.recallScope, opts.defaultScope);
+  const scope = opts.scopeOverride ?? resolveRecallScope(opts.recallScope, opts.defaultScope);
   const filters = {
     excludeSessionId: opts.excludeCurrentSession ? opts.sessionID : undefined,
     createdAfter: opts.maxAgeDays ? Date.now() - opts.maxAgeDays * 86400000 : undefined,
@@ -251,8 +256,11 @@ export async function loadRecallMemories(opts: LoadRecallOptions): Promise<Recal
 
   if (opts.maxMemories <= 0) return [];
 
+  const fallbackToRecent = opts.fallbackToRecent !== false;
+
   // No prompt text: cannot embed; fall back to newest-N listing.
   if (!opts.queryText?.trim()) {
+    if (!fallbackToRecent) return [];
     log("memory recall: no query text, falling back to recent listing", {
       sessionID: opts.sessionID,
       requested: mode,
@@ -262,6 +270,13 @@ export async function loadRecallMemories(opts: LoadRecallOptions): Promise<Recal
 
   const relevant = await loadRelevant();
   if (relevant === null) {
+    if (!fallbackToRecent) {
+      log("memory recall: semantic search failed; search-only mode returns no hits", {
+        sessionID: opts.sessionID,
+        requested: mode,
+      });
+      return [];
+    }
     log("memory recall: semantic search failed, falling back to recent listing", {
       sessionID: opts.sessionID,
       requested: mode,
@@ -278,27 +293,62 @@ export async function loadRecallMemories(opts: LoadRecallOptions): Promise<Recal
   return mergeBoth(relevant, recent, opts.maxMemories);
 }
 
-/** Convenience wrapper using CONFIG + session prompt text. */
-export async function loadRecallMemoriesForSession(
+/** Config-derived recall options shared by turn-start, recall mode and fork triggers. */
+export function recallOptionsForSession(
   containerTag: string,
   sessionID: string,
-  queryText: string | null
-): Promise<RecallMemory[]> {
+  queryText: string | null,
+  maxMemories: number = CONFIG.chatMessage.maxMemories ?? 3
+): LoadRecallOptions {
   const threshold =
     typeof CONFIG.chatMessage.similarityThreshold === "number"
       ? CONFIG.chatMessage.similarityThreshold
       : CONFIG.similarityThreshold;
 
-  return loadRecallMemories({
+  return {
     containerTag,
     sessionID,
     queryText,
-    maxMemories: CONFIG.chatMessage.maxMemories ?? 3,
+    maxMemories,
     recall: CONFIG.chatMessage.recall ?? "relevant",
     recallScope: CONFIG.chatMessage.recallScope ?? "default",
     defaultScope: CONFIG.memory.defaultScope ?? "project",
     excludeCurrentSession: CONFIG.chatMessage.excludeCurrentSession ?? true,
     maxAgeDays: CONFIG.chatMessage.maxAgeDays,
     similarityThreshold: threshold,
+  };
+}
+
+/** Convenience wrapper using CONFIG + session prompt text. */
+export async function loadRecallMemoriesForSession(
+  containerTag: string,
+  sessionID: string,
+  queryText: string | null
+): Promise<RecallMemory[]> {
+  return loadRecallMemories(recallOptionsForSession(containerTag, sessionID, queryText));
+}
+
+/**
+ * Fork recall search used by the `memory` recall mode and the fork auto-triggers.
+ * Uses the existing recall config (threshold, scope, session exclusion, max age) and
+ * honours an explicit scope override from the tool argument.
+ */
+export async function searchMemoriesForRecall(
+  containerTag: string,
+  sessionID: string,
+  queryText: string,
+  options: { maxMemories?: number; scope?: MemoryScope } = {}
+): Promise<RecallMemory[]> {
+  const base = recallOptionsForSession(
+    containerTag,
+    sessionID,
+    queryText,
+    options.maxMemories ?? 5
+  );
+  return loadRecallMemories({
+    ...base,
+    recall: "relevant",
+    fallbackToRecent: false,
+    ...(options.scope ? { scopeOverride: options.scope } : {}),
   });
 }

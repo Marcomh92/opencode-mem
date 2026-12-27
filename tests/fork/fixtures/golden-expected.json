@@ -1,0 +1,49 @@
+{
+  "activeBlockIds": [1, 2, 3],
+  "dropSet": ["m1", "m2", "m3", "m4", "m5", "m6", "m9"],
+  "pruneToolKeys": ["call-bash", "call-edit", "call-tail"],
+  "entries": [
+    {
+      "kind": "summary",
+      "blockId": 1,
+      "anchorMessageId": "m4",
+      "anchorless": false,
+      "summary": "Summary one: migration planned"
+    },
+    { "kind": "message", "id": "c1", "toolOutputs": [] },
+    {
+      "kind": "summary",
+      "blockId": 2,
+      "anchorMessageId": "m7",
+      "anchorless": false,
+      "summary": "Summary two: step two implemented"
+    },
+    { "kind": "message", "id": "m7", "toolOutputs": [] },
+    {
+      "kind": "message",
+      "id": "m8",
+      "toolOutputs": [
+        "[Output removed to save context - information superseded or no longer needed]"
+      ]
+    },
+    { "kind": "message", "id": "c2", "toolOutputs": [] },
+    { "kind": "message", "id": "m10", "toolOutputs": [] },
+    { "kind": "message", "id": "c3", "toolOutputs": [] },
+    {
+      "kind": "summary",
+      "blockId": 3,
+      "anchorMessageId": "m-missing",
+      "anchorless": true,
+      "summary": "Summary three: anchorless segment"
+    }
+  ],
+  "delta": {
+    "blockEntryIds": [1, 2, 3],
+    "anchorlessBlockIds": [3],
+    "blockIdsToMark": [1, 2, 3],
+    "skippedBlockIds": [],
+    "coveredMessageIdsToMark": ["m1", "m2", "m3", "m4", "m5", "m6", "m9"],
+    "tailMessageIds": ["m10", "c3"],
+    "boundaryIndex": 12
+  }
+}

@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: []
+---
+
 ## Gemeinsamen Projektspeicher über verschachtelte Repos teilen
 
 Standardmäßig wird ein Projekt über sein umschließendes Git-Repository identifiziert, sodass jedes

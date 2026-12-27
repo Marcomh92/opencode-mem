@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: [configuration.md]
+---
+
 ## Sharing One Project Memory Across Nested Repos
 
 By default a project is identified by its enclosing git repository, so every

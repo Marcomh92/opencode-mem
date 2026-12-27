@@ -16,6 +16,7 @@ const memoryInput = {
       enum: [
         "add",
         "search",
+        "recall",
         "profile",
         "list",
         "forget",
@@ -70,12 +71,56 @@ export async function registerMemoryPlugin(ctx: Context, runtime: MemoryRuntime)
   }
 
   const controller = new AbortController();
-  const contexts = new Map<string, string>();
+  // Rendered system-context cache entry carries the injection revision it was
+  // rendered at, so mid-turn recall hits / DCP re-injection invalidate it
+  // without re-running the turn-start semantic search.
+  const contexts = new Map<string, { text: string; version: number }>();
+  const contextInFlight = new Map<string, Promise<unknown>>();
+  const hookOrderLogged = new Set<string>();
   const messageIDs = new Map<string, string>();
+
+  // Serialises context render/cache updates per session: the context hook fires
+  // per tool-loop step and retry, and the DCP sidecar watcher can run alongside it.
+  const withSessionLock = <T>(sessionID: string, task: () => Promise<T>): Promise<T> => {
+    const previous = contextInFlight.get(sessionID) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(task);
+    const cleanup = () => {
+      if (contextInFlight.get(sessionID) === tracked) contextInFlight.delete(sessionID);
+    };
+    const tracked = next.then(cleanup, cleanup);
+    contextInFlight.set(sessionID, tracked);
+    return next;
+  };
   const suppressed = new Set<string>();
   const memoryContext = runtime.memoryContext;
   /** Skill IDs last registered from opencode-mem DB (so we can remove stale ones). */
   const registeredSkillIds = new Set<string>();
+
+  /**
+   * Builds rendered context together with the injection revision it reflects.
+   * If a concurrent hit changes the revision during an await, a render retries
+   * once; otherwise the older revision is cached so the next hook re-renders
+   * instead of labeling stale text as fresh.
+   */
+  const buildContextSnapshot = async (
+    sessionID: string,
+    allowRender: boolean
+  ): Promise<{ text: string; version: number }> => {
+    const loadFresh = async () =>
+      allowRender
+        ? ((await memoryContext.render?.(sessionID)) ?? (await memoryContext.load(sessionID)))
+        : await memoryContext.load(sessionID);
+    let versionAtStart = 0;
+    let text = "";
+    const attempts = allowRender ? 2 : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      versionAtStart = memoryContext.version?.(sessionID) ?? 0;
+      text = await loadFresh();
+      const versionAfter = memoryContext.version?.(sessionID) ?? 0;
+      if (versionAfter === versionAtStart) break;
+    }
+    return { text, version: versionAtStart };
+  };
 
   async function registerDbSkills(): Promise<void> {
     if (!ctx.skill?.transform) return;
@@ -192,31 +237,79 @@ export async function registerMemoryPlugin(ctx: Context, runtime: MemoryRuntime)
         return;
       }
       suppressed.delete(event.sessionID);
-      // System parts exist only for one request, so retain loaded context
-      // across user turns unless refreshOnPrompt asks for a new load.
-      if (memoryContext.refreshOnPrompt()) contexts.delete(event.sessionID);
-      if (!contexts.has(event.sessionID)) {
-        contexts.set(event.sessionID, await memoryContext.load(event.sessionID));
-      }
+      await withSessionLock(event.sessionID, async () => {
+        // System parts exist only for one request, so retain loaded context
+        // across user turns unless refreshOnPrompt asks for a new load.
+        if (memoryContext.refreshOnPrompt()) contexts.delete(event.sessionID);
+        if (!contexts.has(event.sessionID)) {
+          const snapshot = await buildContextSnapshot(event.sessionID, false);
+          contexts.set(event.sessionID, snapshot);
+        }
+      });
     } catch (error) {
       contexts.delete(event.sessionID);
       log("V2 prompt memory context failed", { error: String(error) });
     }
   });
 
+  const observeToolCall = runtime.observeToolCall;
+  if (typeof ctx.tool?.hook === "function" && observeToolCall) {
+    await ctx.tool.hook("execute.before", async (event) => {
+      try {
+        // Fire-and-forget: a slow recall search must not block the tool call,
+        // and a rejected promise hook would surface as a host defect.
+        void observeToolCall({
+          sessionID: event.sessionID,
+          tool: event.tool,
+          input: event.input,
+        }).catch((error) => {
+          log("V2 tool observe hook failed", { error: String(error), tool: event.tool });
+        });
+      } catch (error) {
+        log("V2 tool observe hook failed", { error: String(error), tool: event.tool });
+      }
+    });
+  }
+
   await ctx.session.hook("context", async (event) => {
+    if (!hookOrderLogged.has(event.sessionID)) {
+      hookOrderLogged.add(event.sessionID);
+      // One-line ordering probe (spec §9): compare timestamps with DCP's
+      // "DCP v2 hook: enter". The memory plugin must run AFTER DCP so its
+      // system part stays last and stable.
+      log("Memory plugin context hook enter", { sessionID: event.sessionID, agent: event.agent });
+    }
     if (!memoryContext.enabled()) {
       contexts.clear();
-    } else if (!suppressed.has(event.sessionID) && !contexts.has(event.sessionID)) {
-      try {
-        // Rehydrate from the canonical memory store, without replaying the
-        // prompt hook or persisting a second plaintext copy in host storage.
-        contexts.set(event.sessionID, await memoryContext.load(event.sessionID));
-      } catch (error) {
-        log("V2 restored memory context failed", { error: String(error) });
-      }
+      if (memoryContext.clearAll) memoryContext.clearAll();
+      else memoryContext.clear?.(event.sessionID);
+    } else if (!suppressed.has(event.sessionID)) {
+      await withSessionLock(event.sessionID, async () => {
+        try {
+          // Fork: DCP compression detection (sidecar watcher mtime fallback).
+          // Runs before rendering so new hits land in this same request's context.
+          await runtime.syncDcpCompression?.(event.sessionID);
+        } catch (error) {
+          log("V2 DCP compression sync failed", { error: String(error) });
+        }
+        const version = memoryContext.version?.(event.sessionID) ?? 0;
+        const cached = contexts.get(event.sessionID);
+        if (!cached || cached.version !== version) {
+          try {
+            // A stale entry re-renders the active injected set without re-running
+            // the turn-start search; a missing entry rehydrates from the store
+            // without replaying the prompt hook or persisting a plaintext copy.
+            const snapshot = await buildContextSnapshot(event.sessionID, Boolean(cached));
+            contexts.set(event.sessionID, snapshot);
+          } catch (error) {
+            log("V2 restored memory context failed", { error: String(error) });
+          }
+        }
+      });
     }
-    const injected = suppressed.has(event.sessionID) ? undefined : contexts.get(event.sessionID);
+    const injected = suppressed.has(event.sessionID)
+      ? undefined
+      : contexts.get(event.sessionID)?.text;
     if (injected) event.system.push({ type: "text", text: injected });
 
     // Pass the live SessionContext so thinking-disable (#253) mutates
@@ -267,8 +360,11 @@ export async function registerMemoryPlugin(ctx: Context, runtime: MemoryRuntime)
     controller.abort();
     await watcher;
     contexts.clear();
+    contextInFlight.clear();
+    hookOrderLogged.clear();
     messageIDs.clear();
     suppressed.clear();
+    registeredSkillIds.clear();
     await runtime.dispose();
   };
 }

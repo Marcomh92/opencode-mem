@@ -1,3 +1,10 @@
+---
+description: Sharing one project memory across nested repos and moving or recovering project memories.
+keywords: []
+status: Current
+related: []
+---
+
 ## Partager une mémoire de projet entre des dépôts imbriqués
 
 Par défaut, un projet est identifié par son dépôt git englobant, si bien que chaque dépôt git physique obtient son propre store de mémoires isolé. C'est incorrect pour les espaces de travail multi-dépôts — arborescences gérées par [`repo`](https://gerrit.googlesource.com/git-repo/+/HEAD/Docs/manual-repo.md) de Google, monorepos, ou toute disposition où plusieurs dépôts git imbriqués appartiennent à un seul projet logique — car chaque sous-dépôt serait cloisonné.

@@ -1,3 +1,10 @@
+---
+description: Configuration keys for storage, capture, recall, embeddings, and the web UI.
+keywords: []
+status: Current
+related: []
+---
+
 ## خلفية Markdown vault (`memoryBackend`)
 
 افتراضيًا تعيش الذكريات فقط في Turso تحت `storagePath`. يمكنك اختياريًا تعيين **مجلد Markdown عام** كمصدر حقيقة (ملفات `.md` عادية متوافقة مع Obsidian/Raneto — وليست تكاملًا خاصًا بـ Obsidian):

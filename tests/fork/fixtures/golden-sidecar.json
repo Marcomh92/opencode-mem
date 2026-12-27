@@ -1,0 +1,61 @@
+{
+  "forkSchemaVersion": 4,
+  "lastUpdated": "2026-01-01T00:00:00.000Z",
+  "prune": {
+    "tools": {
+      "call-bash": 999,
+      "call-edit": 5,
+      "call-tail": 42
+    },
+    "messages": {
+      "blocksById": {
+        "1": {
+          "blockId": 1,
+          "createdAt": 1000,
+          "active": true,
+          "anchorMessageId": "m4",
+          "compressMessageId": "c1",
+          "effectiveMessageIds": ["m1", "m2", "m3"],
+          "summary": "Summary one: migration planned"
+        },
+        "2": {
+          "blockId": 2,
+          "createdAt": 2000,
+          "active": true,
+          "anchorMessageId": "m7",
+          "compressMessageId": "c2",
+          "effectiveMessageIds": ["m4", "m5", "m6"],
+          "summary": "Summary two: step two implemented"
+        },
+        "3": {
+          "blockId": 3,
+          "createdAt": 3000,
+          "active": true,
+          "anchorMessageId": "m-missing",
+          "compressMessageId": "c3",
+          "effectiveMessageIds": ["m9"],
+          "summary": "Summary three: anchorless segment"
+        },
+        "4": {
+          "blockId": 4,
+          "createdAt": 4000,
+          "active": true,
+          "deactivatedByUser": true,
+          "anchorMessageId": "m9",
+          "compressMessageId": "c3",
+          "effectiveMessageIds": ["m10"],
+          "summary": "Summary four: must never appear"
+        },
+        "5": {
+          "blockId": 5,
+          "createdAt": 5000,
+          "active": true,
+          "anchorMessageId": "m10",
+          "compressMessageId": "origin-absent",
+          "effectiveMessageIds": ["m10"],
+          "summary": "Summary five: missing origin, must never appear"
+        }
+      }
+    }
+  }
+}
