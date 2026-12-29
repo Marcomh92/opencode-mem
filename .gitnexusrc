@@ -1,0 +1,6 @@
+{
+  "skipContextFiles": true,
+  "skipSkills": true,
+  "embeddings": 0,
+  "workerTimeout": 60
+}
