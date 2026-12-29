@@ -250,6 +250,13 @@ export interface OpenCodeMemConfig {
    */
   recallAutoTriggerTools?: string[];
   /**
+   * Fork: how the `memory` tool is exposed to the model. `codemode` keeps it
+   * Code-Mode-only (`options.codemode: true`, the OpenCode V2 default);
+   * `direct` registers it as a directly callable tool (`options.codemode: false`).
+   * Read once at plugin setup; change requires a plugin reload. Default `codemode`.
+   */
+  memoryToolExposure?: "codemode" | "direct";
+  /**
    * Self-heal a store whose Turso WAL index is stale (a leftover `-tshm`/`-shm`,
    * often after a foreign writer or beside a 0-byte `-wal`): verify a copy of
    * the main `.db`, move the *index* sidecars to `<storagePath>/recovery/`, then

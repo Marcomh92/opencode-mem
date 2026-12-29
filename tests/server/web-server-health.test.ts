@@ -6,6 +6,19 @@ function mockFetch(impl: (...args: Parameters<typeof fetch>) => Promise<Response
   return Object.assign(impl, { preconnect: fetch.preconnect });
 }
 
+// Ref'd keep-alive: attemptTakeover awaits an unref'd jitter timer, which
+// does not keep Bun's event loop alive on its own. Without another ref'd
+// handle the timer never fires and the test deadlocks. The interval never
+// settles anything itself; it is cleared as soon as the wrapped body ends.
+async function withEventLoopKeepAlive(run: () => Promise<void>): Promise<void> {
+  const keepAlive = setInterval(() => {}, 1_000);
+  try {
+    await run();
+  } finally {
+    clearInterval(keepAlive);
+  }
+}
+
 describe("web server health check", () => {
   it("returns a JSON envelope for unknown /api/ routes", async () => {
     const { AUTH_HEADER, getOrCreateAuthToken } = await import("../../src/server/auth-token.js");
@@ -103,27 +116,33 @@ describe("web server health check", () => {
   });
 
   it("does not probe or bind after stop during takeover jitter", async () => {
-    const server = new WebServer({ enabled: true, host: "127.0.0.1", port: 0 });
-    let probes = 0;
-    server.checkServerAvailable = async () => {
-      probes++;
-      return false;
-    };
-    const pending = (server as unknown as { attemptTakeover(): Promise<void> }).attemptTakeover();
-    await server.stop();
-    await pending;
-    expect(probes).toBe(0);
-    expect(server.isRunning()).toBe(false);
+    await withEventLoopKeepAlive(async () => {
+      const server = new WebServer({ enabled: true, host: "127.0.0.1", port: 0 });
+      let probes = 0;
+      server.checkServerAvailable = async () => {
+        probes++;
+        return false;
+      };
+      const pending = (server as unknown as { attemptTakeover(): Promise<void> }).attemptTakeover();
+      await server.stop();
+      await pending;
+      expect(probes).toBe(0);
+      expect(server.isRunning()).toBe(false);
+    });
   });
 
   it("ignores a takeover probe that finishes after stop", async () => {
-    const server = new WebServer({ enabled: true, host: "127.0.0.1", port: 0 });
-    server.checkServerAvailable = async () => {
-      await server.stop();
-      return true;
-    };
-    await (server as unknown as { attemptTakeover(): Promise<void> }).attemptTakeover();
-    expect((server as unknown as { healthCheckInterval: unknown }).healthCheckInterval).toBeNull();
+    await withEventLoopKeepAlive(async () => {
+      const server = new WebServer({ enabled: true, host: "127.0.0.1", port: 0 });
+      server.checkServerAvailable = async () => {
+        await server.stop();
+        return true;
+      };
+      await (server as unknown as { attemptTakeover(): Promise<void> }).attemptTakeover();
+      expect(
+        (server as unknown as { healthCheckInterval: unknown }).healthCheckInterval
+      ).toBeNull();
+    });
   });
 
   it("falls back to the next port only after repeated failed takeovers", () => {

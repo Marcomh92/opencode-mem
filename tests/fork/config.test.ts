@@ -8,10 +8,12 @@ import { DEFAULTS } from "../../src/config/defaults.js";
 import {
   DEFAULT_RECALL_TRIGGER_TOOLS,
   normalizeCompressedFallback,
+  normalizeMemoryToolExposure,
   normalizeRecallAutoTriggerTools,
   normalizeTranscriptSource,
 } from "../../src/config/normalize.js";
 import { startAutoUpdate } from "../../src/shared/auto-update.js";
+import type { MemoryToolExposure as BarrelMemoryToolExposure } from "../../src/config.js";
 
 // Several normalize*/startAutoUpdate paths call the real logger; redirect it
 // to a temp file so this suite never appends to/rotates the real user log.
@@ -51,6 +53,10 @@ describe("fork config defaults", () => {
   test("dcpSidecarDir has no default override", () => {
     expect(DEFAULTS.dcpSidecarDir).toBeUndefined();
   });
+
+  test("memoryToolExposure defaults to codemode", () => {
+    expect(DEFAULTS.memoryToolExposure).toBe("codemode");
+  });
 });
 
 describe("normalizeTranscriptSource / normalizeCompressedFallback", () => {
@@ -76,6 +82,65 @@ describe("normalizeTranscriptSource / normalizeCompressedFallback", () => {
       expect(normalizeCompressedFallback(value)).toBe("evidence");
     }
   );
+});
+
+describe("normalizeMemoryToolExposure", () => {
+  test("exact valid values pass through; undefined keeps the codemode default", () => {
+    expect(normalizeMemoryToolExposure("direct")).toBe("direct");
+    expect(normalizeMemoryToolExposure("codemode")).toBe("codemode");
+    expect(normalizeMemoryToolExposure(undefined)).toBe("codemode");
+  });
+
+  test.each(["bogus", "", true, 42, null])(
+    "unknown memoryToolExposure %j falls back to codemode",
+    (value) => {
+      expect(normalizeMemoryToolExposure(value)).toBe("codemode");
+    }
+  );
+
+  // Only the exact string "direct" opts out; a lenient trim/case-fold here
+  // would silently change exposure for configs that never asked for it.
+  test.each(["Direct", "DIRECT", "direct ", " direct", "Codemode", "codemode "])(
+    "near-miss memoryToolExposure %j falls back to codemode",
+    (value) => {
+      expect(normalizeMemoryToolExposure(value)).toBe("codemode");
+    }
+  );
+
+  test("unknown values log the fallback once; valid/undefined values stay silent", () => {
+    const readLog = () => {
+      try {
+        return readFileSync(configLogFile, "utf8");
+      } catch {
+        return "";
+      }
+    };
+    const count = (needle: string) => readLog().split(needle).length - 1;
+    const bogusMessage = 'unknown memoryToolExposure value "bogus"; using "codemode".';
+    const before = count(bogusMessage);
+
+    normalizeMemoryToolExposure("bogus");
+    expect(count(bogusMessage)).toBe(before + 1);
+    const afterInvalid = readLog();
+
+    expect(normalizeMemoryToolExposure(undefined)).toBe("codemode");
+    expect(normalizeMemoryToolExposure("codemode")).toBe("codemode");
+    expect(normalizeMemoryToolExposure("direct")).toBe("direct");
+    expect(readLog()).toBe(afterInvalid);
+  });
+
+  // Dynamic import (after the module-top log isolation above) so the barrel's
+  // startup config I/O in src/config.ts runs under the temp log, not the real
+  // one; the type import at the top is erased and has no runtime side effect.
+  test("src/config barrel re-exports normalizeMemoryToolExposure and the MemoryToolExposure type", async () => {
+    const barrel = await import("../../src/config.js");
+    const exposure: BarrelMemoryToolExposure = "direct";
+    expect(barrel.normalizeMemoryToolExposure).toBe(normalizeMemoryToolExposure);
+    expect(barrel.normalizeMemoryToolExposure(exposure)).toBe("direct");
+    expect(barrel.normalizeMemoryToolExposure("codemode")).toBe("codemode");
+    expect(barrel.normalizeMemoryToolExposure(undefined)).toBe("codemode");
+    expect(barrel.normalizeMemoryToolExposure("bogus")).toBe("codemode");
+  });
 });
 
 describe("normalizeRecallAutoTriggerTools", () => {
@@ -112,6 +177,7 @@ describe("buildConfig fork keys", () => {
     expect(cfg.recallAutoTriggerTools).toEqual(["edit", "write", "patch"]);
     expect(cfg.autoUpdate).toBe(false);
     expect(cfg.dcpSidecarDir).toBeUndefined();
+    expect(cfg.memoryToolExposure).toBe("codemode");
   });
 
   test("explicit fork values are honored; blank dcpSidecarDir becomes undefined", () => {
@@ -143,6 +209,20 @@ describe("buildConfig fork keys", () => {
     expect(cfg.transcriptSource).toBe("native");
     expect(cfg.compressedFallback).toBe("evidence");
   });
+
+  test.each(["direct", "codemode"] as const)(
+    "explicit memoryToolExposure %j in file config is honored",
+    (value) => {
+      expect(buildConfig({ memoryToolExposure: value } as any).memoryToolExposure).toBe(value);
+    }
+  );
+
+  test.each(["bogus", "", true, 42, null])(
+    "invalid memoryToolExposure %j in file config falls back to codemode instead of throwing",
+    (value) => {
+      expect(buildConfig({ memoryToolExposure: value } as any).memoryToolExposure).toBe("codemode");
+    }
+  );
 });
 
 describe("fork auto-update guard", () => {

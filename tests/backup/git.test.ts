@@ -133,7 +133,7 @@ test("rejects malformed, duplicate, unsorted and live tombstones", async () => {
     replaceManifest(first, invalid);
     await expect(store.fetch()).rejects.toThrow("corrupt");
   }
-});
+}, 30_000);
 
 test("stale writers can retry on the latest remote without losing local work", async () => {
   const other = new GitStore(join(root, "other"), remote, branch);

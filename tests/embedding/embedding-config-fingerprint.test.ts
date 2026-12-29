@@ -51,7 +51,15 @@ describe("legacyEmbeddingConfigFingerprint", () => {
   it("matches current fingerprint when prefixes stay off", async () => {
     const { CONFIG } = await import("../../src/config.js");
     const prev = CONFIG.embeddingUseTaskPrefixes;
+    const prevQueryPrefix = CONFIG.embeddingQueryPrefix;
+    const prevDocumentPrefix = CONFIG.embeddingDocumentPrefix;
     CONFIG.embeddingUseTaskPrefixes = false;
+    // Pin empty prefixes: a real user config preset can leave a custom
+    // prefix on CONFIG, which must not leak into the legacy comparison
+    // (matters where the preload sandbox cannot redirect in-process
+    // homedir(), e.g. POSIX os.homedir() caching in Bun 1.3.14).
+    CONFIG.embeddingQueryPrefix = "";
+    CONFIG.embeddingDocumentPrefix = "";
     try {
       const legacy = legacyEmbeddingConfigFingerprint(
         CONFIG.embeddingModel,
@@ -60,13 +68,19 @@ describe("legacyEmbeddingConfigFingerprint", () => {
       expect(legacy).toBe(computeEmbeddingConfigFingerprint());
     } finally {
       CONFIG.embeddingUseTaskPrefixes = prev;
+      CONFIG.embeddingQueryPrefix = prevQueryPrefix;
+      CONFIG.embeddingDocumentPrefix = prevDocumentPrefix;
     }
   });
 
   it("differs from current fingerprint when prefixes are on", async () => {
     const { CONFIG } = await import("../../src/config.js");
     const prev = CONFIG.embeddingUseTaskPrefixes;
+    const prevQueryPrefix = CONFIG.embeddingQueryPrefix;
+    const prevDocumentPrefix = CONFIG.embeddingDocumentPrefix;
     CONFIG.embeddingUseTaskPrefixes = true;
+    CONFIG.embeddingQueryPrefix = "";
+    CONFIG.embeddingDocumentPrefix = "";
     try {
       const legacy = legacyEmbeddingConfigFingerprint(
         CONFIG.embeddingModel,
@@ -75,6 +89,8 @@ describe("legacyEmbeddingConfigFingerprint", () => {
       expect(legacy).not.toBe(computeEmbeddingConfigFingerprint());
     } finally {
       CONFIG.embeddingUseTaskPrefixes = prev;
+      CONFIG.embeddingQueryPrefix = prevQueryPrefix;
+      CONFIG.embeddingDocumentPrefix = prevDocumentPrefix;
     }
   });
 });

@@ -117,6 +117,7 @@ export const DEFAULTS: Required<
   dcpSidecarWatchEnabled: false,
   recallAutoTriggerEnabled: false,
   recallAutoTriggerTools: [...DEFAULT_RECALL_TRIGGER_TOOLS],
+  memoryToolExposure: "codemode",
   tursoAutoHeal: true,
   tursoMultiprocessWal: true,
   memory: {

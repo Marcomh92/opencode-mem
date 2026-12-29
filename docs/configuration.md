@@ -1,6 +1,6 @@
 ---
-description: Configuration keys for storage, capture, recall, embeddings, the web UI, and the fork DCP integration.
-keywords: [dcp, sidecar, recall]
+description: Configuration keys for storage, capture, recall, embeddings, the web UI, and fork additions (DCP integration, memory tool exposure).
+keywords: [dcp, sidecar, recall, codemode]
 status: Current
 related: [backup.md, providers.md, projects.md]
 ---
@@ -184,15 +184,28 @@ probe`). The sidecar is read-only input: the plugin never modifies DCP state,
 changes DCP algorithms/storage, or emits custom bus events, and compressed
 capture reuses the existing credential-redaction and `<private>` pipeline.
 
-| Key                        | Default                      | What it does                                                                                                                                                  |
-| -------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transcriptSource`         | `"native"`                   | `"native"` = upstream host-history capture. `"compressed"` = capture from the reconstructed DCP view above.                                                   |
-| `compressedFallback`       | `"evidence"`                 | Fallback when compressed capture cannot read the sidecar: `"evidence"` (saved capture evidence) or `"native"` (host history). Always logged.                  |
-| `dcpSidecarDir`            | (resolved)                   | Optional sidecar directory override (path expanded). Unset replicates the DCP env-or-homedir builder, re-resolved on every check.                             |
-| `dcpSidecarWatchEnabled`   | `false`                      | Watch the sidecar for compression events and re-inject memory context. Read at startup; runtime toggling relies on the context-hook signature/mtime fallback. |
-| `recallAutoTriggerEnabled` | `false`                      | One-shot post-discovery recall on the first configured edit tool call per session.                                                                            |
-| `recallAutoTriggerTools`   | `["edit", "write", "patch"]` | Tool names that fire the auto-trigger (trimmed, lowercased, deduped).                                                                                         |
-| `autoUpdate`               | `false` (fork)               | Upstream npm cache-clear is neutralized by a fork guard so it cannot overwrite fork edits; `true` only logs a one-time notice.                                |
+| Key                        | Default                      | What it does                                                                                                                                                                                                                    |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transcriptSource`         | `"native"`                   | `"native"` = upstream host-history capture. `"compressed"` = capture from the reconstructed DCP view above.                                                                                                                     |
+| `compressedFallback`       | `"evidence"`                 | Fallback when compressed capture cannot read the sidecar: `"evidence"` (saved capture evidence) or `"native"` (host history). Always logged.                                                                                    |
+| `dcpSidecarDir`            | (resolved)                   | Optional sidecar directory override (path expanded). Unset replicates the DCP env-or-homedir builder, re-resolved on every check.                                                                                               |
+| `dcpSidecarWatchEnabled`   | `false`                      | Watch the sidecar for compression events and re-inject memory context. Read at startup; runtime toggling relies on the context-hook signature/mtime fallback.                                                                   |
+| `recallAutoTriggerEnabled` | `false`                      | One-shot post-discovery recall on the first configured edit tool call per session.                                                                                                                                              |
+| `recallAutoTriggerTools`   | `["edit", "write", "patch"]` | Tool names that fire the auto-trigger (trimmed, lowercased, deduped).                                                                                                                                                           |
+| `autoUpdate`               | `false` (fork)               | Upstream npm cache-clear is neutralized by a fork guard so it cannot overwrite fork edits; `true` only logs a one-time notice.                                                                                                  |
+| `memoryToolExposure`       | `"codemode"`                 | Fork: `"codemode"` = the `memory` tool is reachable only through Code Mode's `execute` tool (upstream V2 default). `"direct"` = the `memory` tool is callable by name. Unknown values are logged and fall back to `"codemode"`. |
+
+**Fork — memory tool exposure.** `memoryToolExposure` controls how the `memory`
+tool is registered with OpenCode V2 (registration in `src/host/adapter.ts`).
+`"codemode"` (default) advertises the tool only in the Code Mode `execute`
+catalog: the model cannot call `memory` by name, and Code Mode must be enabled
+for the tool to be reachable at all. `"direct"` registers the tool as a normal
+directly callable tool. Only the exact string `"direct"` opts out; any other
+value is logged (`unknown memoryToolExposure value …; using "codemode".`) and
+falls back to `"codemode"`. The value is read once at plugin setup, so changing
+the setting requires a plugin reload/restart. `memoryToolExposure` is a
+top-level scalar, so a project config can override the global config like the
+other fork scalars.
 
 Recommended configuration for a DCP setup (all fork flags are off by default for
 upstream parity; installing from a local skill directory is unaffected):

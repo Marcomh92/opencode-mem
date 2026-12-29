@@ -43,6 +43,7 @@ import {
   normalizeTranscriptSource,
   normalizeCompressedFallback,
   normalizeRecallAutoTriggerTools,
+  normalizeMemoryToolExposure,
 } from "./normalize.js";
 
 const REMOVED_MEMORY_PROVIDERS = new Set(["uberllm", "google-gemini"]);
@@ -240,6 +241,7 @@ export function buildConfig(fileConfig: FileConfig) {
     recallAutoTriggerEnabled:
       fileConfig.recallAutoTriggerEnabled ?? DEFAULTS.recallAutoTriggerEnabled,
     recallAutoTriggerTools: normalizeRecallAutoTriggerTools(fileConfig.recallAutoTriggerTools),
+    memoryToolExposure: normalizeMemoryToolExposure(fileConfig.memoryToolExposure),
     tursoAutoHeal: fileConfig.tursoAutoHeal ?? DEFAULTS.tursoAutoHeal,
     tursoMultiprocessWal: fileConfig.tursoMultiprocessWal ?? DEFAULTS.tursoMultiprocessWal,
     memory: {

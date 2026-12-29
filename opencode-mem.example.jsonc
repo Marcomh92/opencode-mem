@@ -199,6 +199,13 @@
   // "dcpSidecarDir": "~/path/to/dcp-sidecars",
   // "recallAutoTriggerTools": ["edit", "write", "patch"],
 
+  // Fork: memory tool exposure (OpenCode V2 tool registration, `src/host/adapter.ts`).
+  // Default `"codemode"` exposes the `memory` tool only through Code Mode's
+  // `execute` tool (the upstream V2 default); `"direct"` registers it as a
+  // normal tool the model can call by name. Read at plugin setup — restart
+  // the plugin to apply a change. Unknown values fall back to `"codemode"`.
+  // "memoryToolExposure": "direct",
+
   // Opt-in background consolidation ("dreaming"): merge/update/supersede related
   // memories via LLM and soft-delete superseded rows into recoverable trash.
   "dreaming": {

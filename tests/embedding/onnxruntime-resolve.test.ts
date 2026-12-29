@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -174,8 +175,13 @@ describe("onnxruntime resolve shim (#184 / #210)", () => {
       mkdirSync(join(transformersRoot, "dist"), { recursive: true });
       mkdirSync(join(nestedNode, "dist"), { recursive: true });
       mkdirSync(join(nestedCommon, "dist", "cjs"), { recursive: true });
-      symlinkSync(realNodeRoot, join(nm, "onnxruntime-node"));
-      symlinkSync(realCommonRoot, join(nm, "onnxruntime-common"));
+      // Windows needs a privilege to create symlinks (EPERM); a directory
+      // junction needs none and both targets are absolute directories.
+      const linkType = process.platform === "win32" ? "junction" : "dir";
+      const nodeLink = join(nm, "onnxruntime-node");
+      const commonLink = join(nm, "onnxruntime-common");
+      symlinkSync(realNodeRoot, nodeLink, linkType);
+      symlinkSync(realCommonRoot, commonLink, linkType);
 
       writeFileSync(
         join(transformersRoot, "package.json"),
@@ -279,7 +285,28 @@ console.log("nested-shim-ok");
       }
       expect(result.stdout).toContain("nested-shim-ok");
     } finally {
-      rmSync(fixture, { recursive: true, force: true });
+      // Remove the links themselves first so recursive cleanup of the
+      // fixture can never traverse a junction/symlink into the real
+      // node_modules targets.
+      for (const link of ["onnxruntime-node", "onnxruntime-common"]) {
+        try {
+          rmSync(join(fixture, "node_modules", link), { force: true });
+        } catch {
+          // Fall through to the lstat check below.
+        }
+      }
+      // Skip recursive removal if a link survived; a stale temp dir is
+      // safer than a recursive delete through a junction into the real
+      // node_modules (Bun's junction-traversal behavior here is unverified).
+      const linksGone = ["onnxruntime-node", "onnxruntime-common"].every((link) => {
+        try {
+          lstatSync(join(fixture, "node_modules", link));
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      if (linksGone) rmSync(fixture, { recursive: true, force: true });
     }
   });
 });

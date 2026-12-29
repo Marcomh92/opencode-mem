@@ -10,7 +10,7 @@ import { tursoConnectionManager } from "./storage/turso/connection-manager.js";
 import { claimPluginTurso } from "./storage/turso/plugin-refs.js";
 import { waitForExclusiveStorageAccess } from "./storage/turso/storage-handoff.js";
 import { WebAuth } from "./server/web-auth.js";
-import { isConfigured, CONFIG, initConfig } from "./config.js";
+import { isConfigured, CONFIG, initConfig, type MemoryToolExposure } from "./config.js";
 import { log } from "./shared/logger.js";
 import { getLanguageName } from "./shared/language-detector.js";
 import {
@@ -72,6 +72,8 @@ export interface MemoryRuntime {
   syncDcpCompression?(sessionID: string): Promise<void>;
   /** Fork: observes tool calls for path tracking and the one-shot post-discovery recall. */
   observeToolCall?(input: { sessionID: string; tool: string; input: unknown }): Promise<void>;
+  /** Fork: how the `memory` tool is registered (Code-Mode-only or directly callable). */
+  memoryToolExposure?: MemoryToolExposure;
   executeMemoryTool(args: any, toolContext: any): Promise<any>;
   handleChatParams(input: any, output?: any): Promise<void>;
 }
@@ -420,6 +422,7 @@ export async function startMemoryRuntime(ctx: MemoryRuntimeHost): Promise<Memory
       canUseStorage,
       client: ctx.client,
     }),
+    memoryToolExposure: CONFIG.memoryToolExposure,
     executeMemoryTool: createMemoryTool(directory, tags, canUseStorage, ctx.client),
     handleEvent: createEventHandler({
       ctx,

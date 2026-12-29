@@ -223,6 +223,82 @@ describe("OpenCode v2 plugin adapter", () => {
     expect(disposed).toBe(true);
   });
 
+  // Minimal synthetic host/runtime capturing only the tool definition handed
+  // to editor.add, so the codemode option can be asserted per exposure value
+  // without re-running the full bridge scenario above. Cleanup aborts the
+  // event subscription so no watcher leaks between cases.
+  async function registerAndCaptureTool(memoryToolExposure?: "codemode" | "direct") {
+    let tool: any;
+    const ctx = {
+      location: {
+        directory: "/workspace/project",
+        project: { id: "project", directory: "/workspace/project", canonical: "project" },
+      },
+      tool: {
+        transform: async (callback: (editor: any) => void) => {
+          callback({ add: (definition: any) => (tool = definition) });
+        },
+      },
+      session: {
+        hook: async () => {},
+      },
+      event: {
+        async *subscribe({ signal }: { signal: AbortSignal }) {
+          await new Promise<void>((resolve) =>
+            signal.addEventListener("abort", () => resolve(), { once: true })
+          );
+          yield* [];
+        },
+      },
+    } as any;
+    const cleanup = await registerMemoryPlugin(ctx, {
+      executeMemoryTool: async () => "{}",
+      handleChatParams: async () => {},
+      handleEvent: async () => {},
+      dispose: async () => {},
+      // Omitted entirely (not explicit undefined) when not specified.
+      ...(memoryToolExposure === undefined ? {} : { memoryToolExposure }),
+      memoryContext: {
+        enabled: () => true,
+        refreshOnPrompt: () => false,
+        capturePrompt: async () => true,
+        load: async () => "",
+      },
+    } as any);
+    return { tool, cleanup };
+  }
+
+  it("registers the memory tool with codemode: true when the runtime omits memoryToolExposure", async () => {
+    const { tool, cleanup } = await registerAndCaptureTool();
+    try {
+      expect(tool.name).toBe("memory");
+      expect(tool.options.codemode).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("registers the memory tool with codemode: true for explicit codemode exposure", async () => {
+    const { tool, cleanup } = await registerAndCaptureTool("codemode");
+    try {
+      expect(tool.name).toBe("memory");
+      expect(tool.options.codemode).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it("registers the memory tool with codemode: false for direct exposure", async () => {
+    const { tool, cleanup } = await registerAndCaptureTool("direct");
+    try {
+      expect(tool.name).toBe("memory");
+      expect(tool.options.codemode).toBe(false);
+      expect(tool.options).not.toHaveProperty("pinned");
+    } finally {
+      await cleanup();
+    }
+  });
+
   it("fails closed when the host lacks OpenCode v2 session.hook", async () => {
     const ctx = {
       location: { directory: "/workspace/project" },

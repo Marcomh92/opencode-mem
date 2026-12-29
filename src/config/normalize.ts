@@ -78,6 +78,17 @@ export function normalizeCompressedFallback(value: unknown): CompressedFallback 
   return "evidence";
 }
 
+export type MemoryToolExposure = "codemode" | "direct";
+
+/** Unknown values fall back to `codemode` (the OpenCode V2 default exposure). */
+export function normalizeMemoryToolExposure(value: unknown): MemoryToolExposure {
+  if (value === "direct") return "direct";
+  if (value !== undefined && value !== "codemode") {
+    log(`unknown memoryToolExposure value ${JSON.stringify(value)}; using "codemode".`);
+  }
+  return "codemode";
+}
+
 /** Default trigger tools for the one-shot post-discovery recall. */
 export const DEFAULT_RECALL_TRIGGER_TOOLS = ["edit", "write", "patch"] as const;
 

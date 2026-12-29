@@ -1,0 +1,5 @@
+# Caveat: Bun 1.3.14 reads bunfig.toml from the launch cwd only and resolves
+# relative preload paths against cwd — run `bun test` from the repo root, or
+# the preload is skipped and tests read the developer's real config.
+[test]
+preload = ["./tests/preload.ts"]

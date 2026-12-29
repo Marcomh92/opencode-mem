@@ -60,8 +60,10 @@ export {
   normalizeTranscriptSource,
   normalizeCompressedFallback,
   normalizeRecallAutoTriggerTools,
+  normalizeMemoryToolExposure,
   type TranscriptSource,
   type CompressedFallback,
+  type MemoryToolExposure,
 } from "./config/normalize.js";
 
 ensureConfigExists();

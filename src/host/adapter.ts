@@ -1,5 +1,6 @@
 import { isAbsolute, resolve } from "node:path";
 import type { Context } from "@opencode/plugin/promise/plugin";
+import type { Options } from "@opencode/plugin/promise/tool";
 import { memoryToolDescription, type MemoryRuntime } from "../index.js";
 import { backupModes } from "../runtime/backup-tool.js";
 import { log } from "../shared/logger.js";
@@ -177,11 +178,17 @@ export async function registerMemoryPlugin(ctx: Context, runtime: MemoryRuntime)
     for (const id of nextIds) registeredSkillIds.add(id);
   }
 
+  // `codemode` is the default when a runtime omits the field (OpenCode V2
+  // treats an unset `codemode` the same way), so only explicit "direct" opts out.
+  const memoryToolOptions: Options = {
+    codemode: runtime.memoryToolExposure !== "direct",
+  };
   await ctx.tool.transform((editor) =>
     editor.add({
       name: "memory",
       description: memoryToolDescription(),
       input: memoryInput as any,
+      options: memoryToolOptions,
       execute: async (args: any, toolContext: any) =>
         toToolResult(
           await runtime.executeMemoryTool(args, {

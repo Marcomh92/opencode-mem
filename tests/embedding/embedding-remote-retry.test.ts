@@ -44,13 +44,20 @@ describe("fetchRemoteEmbeddingWithRetry", () => {
         expect(init?.signal).toBeDefined();
         await new Promise<never>((_resolve, reject) => {
           const signal = init!.signal!;
+          // Ref'd keep-alive timer: AbortSignal.timeout alone does not keep
+          // Bun's event loop alive, so without a pending timer the abort
+          // never fires and this test hangs. The timer never settles the
+          // promise itself; it is cleared when the abort listener rejects.
+          const keepAlive = setTimeout(() => {}, 1_000);
           if (signal.aborted) {
+            clearTimeout(keepAlive);
             reject(signal.reason ?? new DOMException("The operation was aborted.", "TimeoutError"));
             return;
           }
           signal.addEventListener(
             "abort",
             () => {
+              clearTimeout(keepAlive);
               reject(
                 signal.reason ?? new DOMException("The operation was aborted.", "TimeoutError")
               );

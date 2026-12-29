@@ -35,6 +35,9 @@ describe("EmbeddingService concurrent calls", () => {
       embeddingQueryPrefix: "query: ",
       embeddingDocumentPrefix: "document: ",
       embeddingModel: "fake",
+      // Fixtures return 1-element vectors; pin dimensions so production's
+      // length validation does not depend on the host CONFIG value.
+      embeddingDimensions: 1,
     };
     original = Object.fromEntries(
       Object.keys(settings).map((key) => [key, CONFIG[key as keyof typeof CONFIG]])
@@ -79,7 +82,7 @@ describe("EmbeddingService concurrent calls", () => {
       CONFIG.embeddingApiUrl = "https://second.example";
       CONFIG.embeddingModel = "new";
       const second = service.embed("hello");
-      probe.resolve(Response.json({}));
+      probe.resolve(Response.json({ data: [{ embedding: [1] }] }));
       expect(await first).toEqual(new Float32Array([1]));
       expect(await duplicate).toEqual(await first);
       expect(await second).toEqual(new Float32Array([2]));
